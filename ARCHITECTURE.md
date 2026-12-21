@@ -41,7 +41,7 @@ The prediction target identifies the next unstarted over, including the next inn
 
 ## AI grounding
 
-The model is excluded from scoring. Gemini can create a bank of commentary lines from the finite delivery outcomes; each line is validated and reused only with its corresponding outcome. Each delivery receives immediate commentary and source provenance. When the provider is unavailable, a deterministic grounded line remains.
+The model is excluded from scoring. Gemini creates a bank of commentary lines from the finite delivery outcomes; each line is validated and reused only with its corresponding outcome. The project includes a validated bank generated from synthetic delivery facts on 21 December 2026, so the demo does not depend on one model request per ball. The runtime can fill missing validated lines asynchronously. Each delivery receives immediate commentary and source provenance. If no valid model line is available, a deterministic grounded line remains.
 
 Gemini can classify a supported question into a known intent. All numeric answers and player names come from the stored snapshot, last delivery or rankings, and each answer includes the sequence used. Unknown questions are refused. Chat uses a local abuse filter followed by Gemini classification when available. A persistent daily request cap and retry delay protect free API usage. Three innings highlight facts are calculated and presented using model-selected ordering when available.
 

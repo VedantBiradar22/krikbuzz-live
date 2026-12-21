@@ -1,3 +1,5 @@
+import { GENERATED_COMMENTARY } from './commentary-bank.js';
+
 // Gemini supplies language and classification. Cricket facts always come from the engine.
 export const FALLBACK = {
   dot: 'No run. The bowler wins this delivery.',
@@ -92,7 +94,8 @@ export function summaryFacts(info) {
 export class MatchAI {
   constructor(storage, env) {
     this.storage = storage; this.env = env;
-    this.bank = storage.kv.get('commentary-bank-v2') || null;
+    const candidates={...GENERATED_COMMENTARY.lines,...storage.kv.get('commentary-bank-v2')};
+    this.bank=Object.fromEntries(Object.entries(candidates).filter(([kind,line])=>safeCommentary(kind,line)));
     this.retryAt = 0; this.calls = [];
     this.bankRetryAt = storage.kv.get('commentary-retry-v2') || 0;
     this.inFlight = null;

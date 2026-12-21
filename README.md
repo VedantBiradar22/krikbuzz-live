@@ -61,4 +61,4 @@ npm run test:integration
 
 Integration tests target localhost and create disposable accounts. For the optional admin case, set TEST_ADMIN_EMAIL and TEST_ADMIN_PASSWORD from local configuration. Do not use production administrator credentials.
 
-Review [ARCHITECTURE.md](ARCHITECTURE.md), [AI_USAGE.md](AI_USAGE.md) and [DEPLOYMENT.md](DEPLOYMENT.md) before submitting.
+Review [ARCHITECTURE.md](ARCHITECTURE.md), [AI_USAGE.md](AI_USAGE.md), [DEPLOYMENT.md](DEPLOYMENT.md) and the [walkthrough practice guide](WALKTHROUGH.md) before submitting.

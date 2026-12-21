@@ -2,6 +2,19 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MatchAI, facts, locallyAbusive, safeCommentary } from '../src/ai.js';
 import { createMatch, deliver, snapshot } from '../src/engine.js';
+import { GENERATED_COMMENTARY } from '../src/commentary-bank.js';
+import { OUTCOMES } from '../src/engine.js';
+
+test('precomputed Gemini bank covers every simulated outcome with a grounded line', () => {
+  for (const outcome of Object.keys(OUTCOMES)) {
+    assert.equal(safeCommentary(outcome, GENERATED_COMMENTARY.lines[outcome]), true, outcome);
+  }
+  const ai = new MatchAI({kv:new Map()}, {});
+  for (const outcome of Object.keys(OUTCOMES)) {
+    const ball=deliver(createMatch(),outcome).ball;
+    assert.equal(ai.commentary(ball).commentarySource,'gemini');
+  }
+});
 
 test('commentary validation rejects unsupported names, scores and contradictory outcomes', () => {
   assert.equal(safeCommentary('six', 'Six runs added to the total.'), true);
