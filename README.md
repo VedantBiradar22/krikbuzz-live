@@ -1,0 +1,64 @@
+# Krikbuzz Live
+
+A mobile-first cricket match centre for India AI Open Round 2, Full Stack Developer (Build). India and Australia play a continuous simulated five-over exhibition, with ball-by-ball scoring, fan predictions, live chat and a grounded AI analyst.
+
+## Local setup
+
+Requires Node.js 22 or newer and npm.
+
+```bash
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:8787. The first match request starts the autonomous simulator. Copy [.env.example](.env.example) to .dev.vars for local Cloudflare development. Git ignores it. Set a free-tier Gemini API key from Google AI Studio if available. The API key and admin credentials belong only in local or deployed secrets.
+
+Test fan login: create a unique test account using the signup form (8-character minimum password). No email verification is required for the demonstration. To test the admin role, configure ADMIN_EMAIL and ADMIN_PASSWORD in the private file with a password of at least 12 characters. Use the same login route. Personal or production credentials must never be committed.
+
+## Required contract
+
+| Method and path | Request or result |
+| --- | --- |
+| GET /api/health | {"status":"ok"} |
+| POST /api/auth/signup | {email,password,name} to {token,user} |
+| POST /api/auth/login | {email,password} to {token,user} |
+| GET /api/matches | {matches:[...]} with demo |
+| GET /api/matches/demo/balls?since=SEQ | {balls:[...]} in sequence order, exclusive cursor |
+| WS /ws?matchId=demo&since=SEQ | Individual JSON ball events with increasing seq; replay then live |
+| POST /api/matches/demo/predictions | {innings,over,bucket,cycle?}; exact buckets 0-5, 6-10, 11+ |
+| GET /api/matches/demo/leaderboard | {leaderboard:[...]} |
+| POST /api/matches/demo/chat | {text}; 422 for abuse, 429 for rate limit |
+| POST /api/matches/demo/ask | {question} to {answer,source,seq} |
+| POST /api/matches/demo/simulate | Admin only; optional {outcome} for tests |
+
+Use Authorization: Bearer TOKEN for authenticated actions. Innings and prediction overs are one-based. Display overs count only legal balls. Sequence never resets across demo cycles. Additional endpoints expose match details, scorecard, chat history, fan predictions and logout.
+
+## Feature status
+
+| Requirement | Implementation |
+| --- | --- |
+| M1 Auth and roles | PBKDF2 password digests, hashed random session tokens, server-side fan/admin role checks |
+| M2 Feed | SQLite immutable ordered delivery history, legal-ball scoring, run rate and batting scorecard |
+| M3 Realtime | Durable Object WebSockets, ordered exclusive replay and live fan-out |
+| M4 Predictions | One per fan/cycle/innings/over; locked on first delivery, 10/3/0 points and rankings |
+| M5 Chat | Persistent chat, realtime messages, rolling 5 messages/10 seconds, local and Gemini moderation |
+| M6 AI | Cached outcome commentary, intent-grounded questions and source-labelled fallback |
+| M7 UX | Responsive UI, semantic controls, state feedback and screen-reader basics |
+| G2 Highlights | Three computed innings facts, Gemini-selected ordering |
+| Bonus | PWA app shell and cached scorecard, browser-compatible voice input |
+| G1 and background push | Not implemented. Single durable match owner with a documented path to sharded fan-out |
+
+Local contract evidence is documented in [PROGRESS.md](PROGRESS.md). Real Gemini and public deployment require separate verification.
+
+## Verification
+
+```bash
+npm test
+npm run check
+# Run in a second terminal while npm run dev is running:
+npm run test:integration
+```
+
+Integration tests target localhost and create disposable accounts. For the optional admin case, set TEST_ADMIN_EMAIL and TEST_ADMIN_PASSWORD from local configuration. Do not use production administrator credentials.
+
+Review [ARCHITECTURE.md](ARCHITECTURE.md), [AI_USAGE.md](AI_USAGE.md) and [DEPLOYMENT.md](DEPLOYMENT.md) before submitting.
