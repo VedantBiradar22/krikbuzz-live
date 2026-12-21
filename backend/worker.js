@@ -2,6 +2,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { createMatch, deliver, snapshot, randomOutcome, bucketFor, BUCKETS, OUTCOMES, MAX_OVERS } from './engine.js';
 import { randomHex, digest, hashPassword, verifyPassword, emailValid, passwordValid, publicUser } from './auth.js';
 import { MatchAI, facts, summaryFacts, locallyAbusive } from './ai.js';
+import { emailConfigured, generateCode, codeDigest, sendCode } from './email.js';
+import { encodeState, decodeState, encodeBall, decodeBall } from './storage.js';
 
 const API_HEADERS = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type',
   'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
@@ -63,6 +65,8 @@ export class MatchRoom extends DurableObject {
       CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, password TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'fan');
       CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS throttles(key TEXT PRIMARY KEY, window INTEGER NOT NULL, count INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS email_codes(email TEXT NOT NULL, purpose TEXT NOT NULL, hash TEXT NOT NULL,
+        expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(email,purpose)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS predictions(cycle INTEGER NOT NULL, innings INTEGER NOT NULL, over_no INTEGER NOT NULL, user_id TEXT NOT NULL,
         bucket TEXT NOT NULL, points INTEGER, status TEXT NOT NULL DEFAULT 'pending', PRIMARY KEY(cycle,innings,over_no,user_id)) WITHOUT ROWID;
       CREATE INDEX IF NOT EXISTS prediction_user ON predictions(user_id,cycle,innings,over_no);
@@ -70,6 +74,9 @@ export class MatchRoom extends DurableObject {
       CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS chat_user_time ON chat(user_id,created_at);
     `);
+    if(!this.rows('PRAGMA table_info(users)').some(column=>column.name==='email_verified')){
+      this.sql.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
+    }
     if(!ctx.storage.kv.get('rankings-ready')){
       ctx.storage.transactionSync(()=>{
         this.sql.exec(`INSERT OR IGNORE INTO rankings(user_id,points,correct,predictions)
@@ -78,9 +85,10 @@ export class MatchRoom extends DurableObject {
       });
     }
     const latest=this.one('SELECT state,event FROM balls ORDER BY seq DESC LIMIT 1');
-    this.state=latest?JSON.parse(latest.state):createMatch();
+    this.state=latest?decodeState(latest.state):createMatch();
     this.last=latest?this.deserialize(latest):null;
     this.ai=new MatchAI(ctx.storage,env);
+    this.emailRequests=new Set();
     this.latestSummary=ctx.storage.kv.get('latest-summary') || null;
     this.interval=Math.min(3000,Math.max(2500,Number(env.BALL_INTERVAL_MS)||2500));
     this.lastManual=0;
@@ -99,7 +107,7 @@ export class MatchRoom extends DurableObject {
     return match;
   }
   deserialize(row){
-    return {...JSON.parse(row.event),scoreboard:snapshot(JSON.parse(row.state))};
+    return {...decodeBall(row.event),scoreboard:snapshot(decodeState(row.state))};
   }
   broadcast(message, liveBall=false){
     const data=JSON.stringify(message);
@@ -125,7 +133,7 @@ export class MatchRoom extends DurableObject {
     const scoreboard=snapshot(state);
     let rankingsChanged=false;
     this.ctx.storage.transactionSync(()=>{
-      this.sql.exec('INSERT INTO balls(seq,state,event) VALUES(?,?,?)',ball.seq,JSON.stringify(state),JSON.stringify(ball));
+      this.sql.exec('INSERT INTO balls(seq,state,event) VALUES(?,?,?)',ball.seq,encodeState(state),encodeBall(ball));
       if(completed){
         // Exactly one score update for a pending prediction, committed with its final ball.
         const correct=bucketFor(completed.runs), lower=BUCKETS.indexOf(correct)-1, upper=BUCKETS.indexOf(correct)+1;
@@ -229,14 +237,61 @@ export class MatchRoom extends DurableObject {
     const match=/^Bearer ([0-9a-f]{64})$/i.exec(request.headers.get('Authorization')||'');
     if(!match)throw new HttpError(401,'Sign in to continue');
     const hash=await digest(match[1]);
-    const user=this.one('SELECT u.id,u.email,u.name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?',hash,Date.now());
+    const user=this.one('SELECT u.id,u.email,u.name,u.role,u.email_verified FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?',hash,Date.now());
     if(!user)throw new HttpError(401,'Session expired. Sign in again.');
     return user;
   }
-  async issue(user,status=200){
+  async issue(user,status=200,expectedPassword=null){
     const token=randomHex(32),hash=await digest(token);
-    this.sql.exec('INSERT INTO sessions(hash,user_id,expires) VALUES(?,?,?)',hash,user.id,Date.now()+30*86400000);
+    this.ctx.storage.transactionSync(()=>{
+      if(expectedPassword!==null&&this.one('SELECT password FROM users WHERE id=?',user.id)?.password!==expectedPassword)
+        throw new HttpError(401,'Invalid email or password');
+      this.sql.exec('INSERT INTO sessions(hash,user_id,expires) VALUES(?,?,?)',hash,user.id,Date.now()+30*86400000);
+    });
     return json({token,user:publicUser(user)},status);
+  }
+  async requestCode(request){
+    const input=await body(request);
+    if(!emailValid(input.email)||!['signup','reset'].includes(input.purpose))invalid('Valid email and code purpose required');
+    if(!emailConfigured(this.env))throw new HttpError(503,'Email delivery is temporarily unavailable');
+    const email=input.email.trim().toLowerCase(),purpose=input.purpose;
+    await this.throttle(request,'email-code-ip',10,600000);
+    await this.throttle(request,'email-code-recipient',3,600000,email);
+    const user=this.one('SELECT role FROM users WHERE email=?',email);
+    // Use identical acknowledgement for accounts ineligible for this operation.
+    if(email===this.env.ADMIN_EMAIL?.toLowerCase()||user?.role==='admin'||
+      (purpose==='signup'&&user)||(purpose==='reset'&&!user))return json({status:'ok'});
+    const key=email+':'+purpose;
+    const existing=this.one('SELECT expires FROM email_codes WHERE email=? AND purpose=?',email,purpose);
+    if(this.emailRequests.has(key)||existing?.expires>Date.now()+540000)
+      throw new HttpError(429,'Please wait one minute before requesting another code.');
+    this.emailRequests.add(key);
+    try{
+      await this.throttle(request,'email-code-daily',200,86400000,'all');
+      const code=generateCode(),hash=await codeDigest(this.env.BREVO_API_KEY,email,purpose,code);
+      let sent=false;
+      try{sent=await sendCode(this.env,email,purpose,code);}catch{/* Provider details are private. */}
+      if(!sent)throw new HttpError(503,'Email delivery is temporarily unavailable. Try again later.');
+      // A failed resend cannot overwrite the last successfully delivered code.
+      this.sql.exec(`INSERT INTO email_codes(email,purpose,hash,expires,attempts) VALUES(?,?,?,?,0)
+        ON CONFLICT(email,purpose) DO UPDATE SET hash=excluded.hash,expires=excluded.expires,attempts=0`,email,purpose,hash,Date.now()+600000);
+      return json({status:'ok'});
+    }finally{
+      this.emailRequests.delete(key);
+    }
+  }
+  async checkedCode(email,purpose,code){
+    if(!emailConfigured(this.env))throw new HttpError(503,'Email delivery is temporarily unavailable');
+    if(typeof code!=='string'||!/^\d{6}$/.test(code))invalid('Enter the six-digit email code');
+    const hash=await codeDigest(this.env.BREVO_API_KEY,email,purpose,code);
+    const row=this.one(`UPDATE email_codes SET attempts=attempts+1 WHERE email=? AND purpose=? AND expires>? AND attempts<5
+      RETURNING hash`,email,purpose,Date.now());
+    if(!row||row.hash!==hash)throw new HttpError(400,'Invalid or expired code. Request a new email code if needed.');
+    return hash;
+  }
+  consumeCode(email,purpose,hash){
+    const row=this.one('DELETE FROM email_codes WHERE email=? AND purpose=? AND hash=? AND expires>? AND attempts<=5 RETURNING hash',email,purpose,hash,Date.now());
+    if(!row)throw new HttpError(400,'Invalid or expired code. Request a new email code if needed.');
   }
   async signup(request){
     await this.throttle(request,'signup',60,60000);
@@ -245,11 +300,31 @@ export class MatchRoom extends DurableObject {
     if(locallyAbusive(input.name))invalid('Please choose a respectful display name');
     const email=input.email.trim().toLowerCase();
     if(email===this.env.ADMIN_EMAIL?.toLowerCase()||this.one('SELECT id FROM users WHERE email=?',email))throw new HttpError(409,'Email already registered');
-    const user={id:crypto.randomUUID(),email,name:input.name.trim(),role:'fan'};
+    const verification=input.code===undefined?null:await this.checkedCode(email,'signup',input.code);
+    const user={id:crypto.randomUUID(),email,name:input.name.trim(),role:'fan',email_verified:verification?1:0};
     const password=await hashPassword(input.password);
-    try{this.sql.exec('INSERT INTO users(id,email,name,password,role) VALUES(?,?,?,?,?)',user.id,email,user.name,password,user.role);}
+    try{this.ctx.storage.transactionSync(()=>{
+      if(verification)this.consumeCode(email,'signup',verification);
+      this.sql.exec('INSERT INTO users(id,email,name,password,role,email_verified) VALUES(?,?,?,?,?,?)',user.id,email,user.name,password,user.role,user.email_verified);
+    });}
     catch(err){if(this.one('SELECT id FROM users WHERE email=?',email))throw new HttpError(409,'Email already registered');throw err;}
     return this.issue(user,201);
+  }
+  async resetPassword(request){
+    await this.throttle(request,'password-reset',20,600000);
+    const input=await body(request);
+    if(!emailValid(input.email)||!passwordValid(input.password))invalid('Use a valid email and an 8–128 character password');
+    const email=input.email.trim().toLowerCase();
+    if(email===this.env.ADMIN_EMAIL?.toLowerCase())throw new HttpError(400,'Invalid or expired code');
+    const verification=await this.checkedCode(email,'reset',input.code);
+    const password=await hashPassword(input.password);
+    this.ctx.storage.transactionSync(()=>{
+      this.consumeCode(email,'reset',verification);
+      const user=this.one("UPDATE users SET password=?,email_verified=1 WHERE email=? AND role='fan' RETURNING id",password,email);
+      if(!user)throw new HttpError(400,'Invalid or expired code');
+      this.sql.exec('DELETE FROM sessions WHERE user_id=?',user.id);
+    });
+    return json({status:'ok'});
   }
   async login(request){
     await this.throttle(request,'login',80,60000);
@@ -272,7 +347,7 @@ export class MatchRoom extends DurableObject {
     // Always perform a password derivation for missing users to reduce timing differences.
     const valid=await verifyPassword(input.password,user?.password||('00000000000000000000000000000000:'+ '0'.repeat(64)));
     if(!user||user.role!=='fan'||!valid)throw new HttpError(401,'Invalid email or password');
-    return this.issue(user);
+    return this.issue(user,200,user.password);
   }
   async predict(request){
     const user=await this.currentUser(request),input=await body(request);
@@ -326,6 +401,22 @@ export class MatchRoom extends DurableObject {
     this.lastManual=Date.now();
     return json({ball:this.advance(input.outcome)});
   }
+  async adminStatus(request){
+    const user=await this.currentUser(request);
+    if(user.role!=='admin')throw new HttpError(403,'Admin role required');
+    const fans=this.one("SELECT COUNT(*) AS total,COALESCE(SUM(email_verified),0) AS verified FROM users WHERE role='fan'");
+    const usage=this.ctx.storage.kv.get('ai-budget')||{};
+    const day=new Date().toISOString().slice(0,10);
+    return json({
+      connectedClients:this.ctx.getWebSockets().length,
+      registeredFans:fans.total,
+      verifiedFans:fans.verified,
+      lastSeq:this.state.seq,
+      ballIntervalMs:this.interval,
+      aiCallsToday:usage.day===day?usage.count:0,
+      aiDailyLimit:Math.max(0,Math.min(500,Number(this.env.AI_DAILY_LIMIT)||120)),
+    });
+  }
   async fetch(request){
     const url=new URL(request.url),path=url.pathname,method=request.method;
     try{
@@ -334,7 +425,10 @@ export class MatchRoom extends DurableObject {
       if(method==='GET'&&path==='/api/matches')return json({matches:[this.current()]});
       if(method==='POST'&&path==='/api/auth/signup')return await this.signup(request);
       if(method==='POST'&&path==='/api/auth/login')return await this.login(request);
-      if(method==='GET'&&path==='/api/auth/me')return json({user:await this.currentUser(request)});
+      if(method==='POST'&&path==='/api/auth/otp/request')return await this.requestCode(request);
+      if(method==='POST'&&path==='/api/auth/reset')return await this.resetPassword(request);
+      if(method==='GET'&&path==='/api/auth/me')return json({user:publicUser(await this.currentUser(request))});
+      if(method==='GET'&&path==='/api/admin/status')return await this.adminStatus(request);
       if(method==='POST'&&path==='/api/auth/logout'){
         await this.currentUser(request);
         const token=request.headers.get('Authorization').slice(7);

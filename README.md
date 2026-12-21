@@ -13,7 +13,9 @@ npm run dev
 
 Open http://127.0.0.1:8787. The first match request starts the autonomous simulator. Copy [.env.example](.env.example) to .dev.vars for local Cloudflare development. Git ignores it. Set a free-tier Gemini API key from Google AI Studio if available. The API key and admin credentials belong only in local or deployed secrets.
 
-Test fan login: create a unique test account using the signup form (8-character minimum password). No email verification is required for the demonstration. To test the admin role, configure ADMIN_EMAIL and ADMIN_PASSWORD in the private file with a password of at least 12 characters. Use the same login route. Personal or production credentials must never be committed.
+The `frontend/` folder contains the browser interface and offline assets. The `backend/` folder contains the Cloudflare Worker, match engine, auth, AI and email integration. `wrangler.jsonc` deploys both together and connects the persistent SQLite Durable Object database.
+
+Test fan login: configure `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` in `.dev.vars` to use email OTP registration and password recovery. The original signup API accepts the required three-field request and creates an unverified fan for competition contract tests; the web registration flow requires the email code. To test the admin role, configure ADMIN_EMAIL and ADMIN_PASSWORD in the private file with a password of at least 12 characters. Use the same login route, then select **Admin** to open the role-gated match control console. Personal or production credentials must never be committed.
 
 ## Required contract
 
@@ -22,6 +24,8 @@ Test fan login: create a unique test account using the signup form (8-character 
 | GET /api/health | {"status":"ok"} |
 | POST /api/auth/signup | {email,password,name} to {token,user} |
 | POST /api/auth/login | {email,password} to {token,user} |
+| POST /api/auth/otp/request | {email,purpose} with `signup` or `reset`; returns {status:"ok"} |
+| POST /api/auth/reset | {email,code,password}; returns {status:"ok"} and revokes old sessions |
 | GET /api/matches | {matches:[...]} with demo |
 | GET /api/matches/demo/balls?since=SEQ | {balls:[...]} in sequence order, exclusive cursor |
 | WS /ws?matchId=demo&since=SEQ | Individual JSON ball events with increasing seq; replay then live |
@@ -30,6 +34,7 @@ Test fan login: create a unique test account using the signup form (8-character 
 | POST /api/matches/demo/chat | {text}; 422 for abuse, 429 for rate limit |
 | POST /api/matches/demo/ask | {question} to {answer,source,seq} |
 | POST /api/matches/demo/simulate | Admin only; optional {outcome} for tests |
+| GET /api/admin/status | Admin-only aggregate connection, fan, simulator and AI budget metrics |
 
 Use Authorization: Bearer TOKEN for authenticated actions. Innings and prediction overs are one-based. Display overs count only legal balls. Sequence never resets across demo cycles. Additional endpoints expose match details, scorecard, chat history, fan predictions and logout.
 
@@ -37,7 +42,7 @@ Use Authorization: Bearer TOKEN for authenticated actions. Innings and predictio
 
 | Requirement | Implementation |
 | --- | --- |
-| M1 Auth and roles | PBKDF2 password digests, hashed random session tokens, server-side fan/admin role checks |
+| M1 Auth and roles | PBKDF2 password digests, hashed random session tokens, server-side fan/admin role checks, Brevo email OTP and password reset |
 | M2 Feed | SQLite immutable ordered delivery history, legal-ball scoring, run rate and batting scorecard |
 | M3 Realtime | Durable Object WebSockets, ordered exclusive replay and live fan-out |
 | M4 Predictions | One per fan/cycle/innings/over; locked on first delivery, 10/3/0 points and rankings |
@@ -54,11 +59,16 @@ Local contract evidence is documented in [PROGRESS.md](PROGRESS.md). Real Gemini
 
 ```bash
 npm test
+npm run test:otp
 npm run check
 # Run in a second terminal while npm run dev is running:
 npm run test:integration
+# Optional higher local-only WebSocket load (PowerShell):
+$env:TEST_WS_CLIENTS=200; node --test --test-force-exit --test-name-pattern='concurrent WebSockets' test/integration.test.mjs
 ```
 
 Integration tests target localhost and create disposable accounts. For the optional admin case, set TEST_ADMIN_EMAIL and TEST_ADMIN_PASSWORD from local configuration. Do not use production administrator credentials.
+
+The isolated OTP integration test starts its own SQLite-backed Worker and replaces Brevo with a simulated email endpoint. It verifies signup, wrong-code rejection, reset, code reuse, five-attempt locking and session revocation without sending email or altering the usual local database. Real provider delivery is verified separately.
 
 Review [ARCHITECTURE.md](ARCHITECTURE.md), [AI_USAGE.md](AI_USAGE.md), [DEPLOYMENT.md](DEPLOYMENT.md) and the [walkthrough practice guide](WALKTHROUGH.md) before submitting.

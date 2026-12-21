@@ -23,7 +23,7 @@ Open http://127.0.0.1:8787. The app is one responsive dashboard and a sign-in/si
 | 7. Live fan chat | Send a respectful message and observe it with another client. Abuse returns 422 and the sixth message within ten seconds is rate-limited |
 | Sign-in dialog | Create a test account or log in. The fan role permits predictions and chat. Only configured admin credentials can use manual simulation |
 
-The offline view is the same dashboard using its cached last score. Voice input is optional in browsers supporting the speech recognition API. There is no separate admin dashboard; admin access is provided by the required simulate API.
+The offline view is the same dashboard using its cached last score. Voice input is optional in browsers supporting the speech recognition API. Sign in using the configured administrator account to reveal the Admin button and match control console. The administrator can inspect the current score, cycle, innings and sequence, query aggregate connection and fan counts and AI quota usage, then manually generate a selected delivery while the automatic simulator continues.
 
 ## 3. Technologies and why they fit
 
@@ -35,6 +35,7 @@ The offline view is the same dashboard using its cached last score. Voice input 
 | Match coordinator | Cloudflare Durable Object | One authoritative process for the demo match, ensuring a single ordered timeline and coordinating connections |
 | Database | SQLite | Persistent storage for ball history, users, tokens, predictions, rankings and chat |
 | AI | Gemini API | Commentary language, classifying questions, moderation and ordering innings highlights |
+| Email verification | Brevo transactional email | One-time signup and password-reset codes, delivered from a verified sender |
 | Security | Web Crypto | PBKDF2-SHA256 password digests, secure random opaque session tokens and SHA-256 token digests |
 | Offline | Service worker and localStorage | Store the UI shell and most recent score locally |
 | Test tools | Node.js built-in test runner | Unit and contract tests plus a 50-WebSocket fan-out check |
@@ -42,18 +43,28 @@ The offline view is the same dashboard using its cached last score. Voice input 
 
 No frontend framework is necessary for this single-page application. Fewer dependencies simplify the code, deployment, and walkthrough.
 
+### Product design and competitive positioning
+
+Public store reviews mention intrusive advertising, slow peak-match commentary, lag and uncomfortable bright themes. These are individual reports; comparative latency has not been measured. Krikbuzz prioritizes uncluttered match information and keeps score access public. The match layout uses country flags, readable scores, live connection feedback, ball-by-ball commentary, a next-over prediction game, a moderated fan chat and a grounded match analyst. Catch-up uses the exact persisted delivery sequence so a returning fan can resume without gaps. Lightweight static assets and native WebSockets reduce browser and network overhead, while async Gemini work stays out of the delivery path.
+
+Sources: [Cricbuzz Google Play listing and reviews](https://play.google.com/store/apps/details?gl=IN&hl=en&id=com.cricbuzz.android), [Cricbuzz India App Store reviews](https://apps.apple.com/in/app/cricbuzz-live-cricket-scores/id360466413?platform=iphone&see-all=reviews), [Cricket Guru Google Play listing and reviews](https://play.google.com/store/apps/details?gl=in&id=com.app.cricketapp).
+
+The contest version follows its simulated-match brief. A consumer release would need a reliable licensed real-match feed and public geographic load testing; the 50-client local benchmark is the measured contest evidence.
+
 ## 4. Find the important code
 
 | File | Responsibility | Start here |
 | --- | --- | --- |
-| public/index.html | Interface structure | Sections and sign-in form |
-| public/styles.css | Responsive visual design | Grid, scoreboard, cards and media queries |
-| public/app.js | Frontend behavior | loadMatch, connect, rememberBall, renderMatch, form handlers |
-| public/service-worker.js | Offline shell | Install, activate and cache/fetch handlers |
-| src/worker.js | Server routes, room and database | MatchRoom constructor, fetch, advance, alarm, replay, predict, postChat, ask |
-| src/engine.js | Cricket rules | deliver, snapshot, predictionTarget, bucketFor, pointsFor |
-| src/auth.js | Passwords and sessions | hashPassword, verifyPassword, digest |
-| src/ai.js | Gemini boundary and grounded rules | MatchAI, safeCommentary, localIntent, facts |
+| frontend/index.html | Interface structure | Sections and sign-in form |
+| frontend/styles.css | Responsive visual design | Grid, scoreboard, cards and media queries |
+| frontend/app.js | Frontend behavior | loadMatch, connect, rememberBall, renderMatch, form handlers |
+| frontend/service-worker.js | Offline shell | Install, activate and cache/fetch handlers |
+| backend/worker.js | Server routes, room and database | MatchRoom constructor, fetch, advance, alarm, replay, predict, postChat, ask |
+| backend/engine.js | Cricket rules | deliver, snapshot, predictionTarget, bucketFor, pointsFor |
+| backend/storage.js | Lossless compact history | encodeState, decodeState, encodeBall, decodeBall |
+| backend/auth.js | Passwords and sessions | hashPassword, verifyPassword, digest |
+| backend/email.js | OTP and transactional email | generateCode, codeDigest, sendCode |
+| backend/ai.js | Gemini boundary and grounded rules | MatchAI, safeCommentary, localIntent, facts |
 | wrangler.jsonc | Cloud configuration | Worker entry, static assets, Durable Object binding, SQLite migration and cron |
 | test/engine.test.js | Cricket tests | Legal deliveries, innings, buckets and all-out |
 | test/ai.test.js | AI guardrail tests | Reject invented or contradictory commentary and unsupported topics |

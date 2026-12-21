@@ -1,7 +1,7 @@
 "use strict";
 
-const CACHE = "krikbuzz-shell-v1";
-const SHELL = ["/", "/styles.css", "/app.js", "/manifest.json", "/icon-192.png", "/icon-512.png"];
+const CACHE = "krikbuzz-shell-v3";
+const SHELL = ["/", "/styles.css", "/app.js", "/manifest.json", "/icon-192.png", "/icon-512.png", "/flag-india.png", "/flag-australia.png"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));

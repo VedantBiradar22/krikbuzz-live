@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import vm from "node:vm";
+
+const source = readFileSync(new URL("../frontend/app.js", import.meta.url), "utf8");
+
+function fixture() {
+  const elements = new Map(), frames = new Map(), writes = [];
+  const counts = { render: 0, commentary: 0, pulse: 0 };
+  const meta = {};
+  let nextFrame = 1, motionReduced = false, socket;
+  const document = {
+    title: "", documentElement: { dataset: {} }, querySelector: () => meta,
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, {
+        dataset: {}, textContent: "",
+        classList: {
+          toggle() {}, remove() {},
+          add(name) { if (name === "score-updated") counts.pulse++; }
+        },
+        setAttribute(key, value) { this[key] = value; },
+        addEventListener() {}
+      });
+      return elements.get(id);
+    }
+  };
+  class WebSocketMock {
+    static OPEN = 1;
+    constructor(url) { this.url = url; this.readyState = 0; this.events = {}; socket = this; }
+    addEventListener(name, listener) { this.events[name] = listener; }
+    emit(name, payload) { this.events[name]?.(payload); }
+    close() { this.readyState = 3; this.emit("close"); }
+  }
+  const context = vm.createContext({
+    document, URL, WebSocket: WebSocketMock, location: { href: "https://demo.test/" },
+    navigator: { onLine: true },
+    window: { matchMedia: () => ({ get matches() { return motionReduced; } }) },
+    sessionStorage: { getItem: () => null },
+    localStorage: { getItem: () => null, setItem: (key, value) => writes.push([key, JSON.parse(value)]) },
+    requestAnimationFrame(callback) { const id = nextFrame++; frames.set(id, callback); return id; },
+    cancelAnimationFrame(id) { frames.delete(id); },
+    setTimeout: () => 1, clearTimeout() {}, counts
+  });
+  const evaluate = code => vm.runInContext(code, context);
+
+  // Run the real streaming, state and theme code. Stub DOM-heavy panel rendering
+  // and community requests; scheduling, sequence, title and persistence remain real.
+  const end = source.indexOf("function getPredictionKey(");
+  assert.ok(end > 0, "Frontend streaming section boundary changed");
+  evaluate(source.slice(0, end));
+  evaluate(`
+    renderMatch = () => { counts.render++; refreshTabTitle(); };
+    renderAdminStatus = () => {};
+    renderCommentary = () => { counts.commentary++; };
+    renderMatchStatus = () => {};
+    function renderPrediction() {}
+    function refreshCommunity() {}
+    function refreshPredictions() {}
+    function renderMatchList() {}
+  `);
+  function connect(returning = true) {
+    evaluate(`state.match = {battingTeam:"IND",runs:20,wickets:1,overs:"2.3",lastSeq:100};
+      state.lastSeq=100;state.hasConnected=${returning};connect();`);
+    socket.readyState = WebSocketMock.OPEN;
+    socket.emit("open");
+  }
+  function send(seq, runs, wicket = false) {
+    socket.emit("message", { data: JSON.stringify({
+      type: "ball", seq, runs, wicket,
+      scoreboard: { battingTeam:"IND", runs:seq-79, wickets:wicket?2:1, overs:"3.1", lastSeq:seq }
+    }) });
+  }
+  return {
+    document, elements, frames, writes, counts, evaluate, connect, send,
+    ready: () => socket.emit("message", { data: '{"type":"ready"}' }),
+    flush: () => { for (const callback of [...frames.values()]) callback(); },
+    close: () => socket.close(), socketState: () => socket.readyState,
+    socketUrl: () => socket.url.href, reduceMotion: value => { motionReduced = value; }
+  };
+}
+
+test("ordered replay batches rendering and cache writes, reports missed deliveries, and persists on disconnect", () => {
+  const f = fixture();
+  f.connect();
+  assert.match(f.socketUrl(), /since=100/);
+  f.send(101, 1); f.send(102, 4); f.send(103, 0, true);
+  assert.equal(f.evaluate("state.lastSeq"), 103);
+  assert.equal(f.evaluate("state.match.lastSeq"), 103);
+  assert.equal(f.counts.render, 0);
+  assert.equal(f.writes.length, 0);
+  assert.equal(f.frames.size, 1);
+  f.flush();
+  assert.equal(f.counts.render, 1);
+  assert.equal(f.counts.commentary, 1);
+  assert.equal(f.writes.at(-1)[1].lastSeq, 103);
+
+  f.send(104, 2); f.send(105, 6);
+  f.send(104, 99); // Duplicate cannot alter score or replay totals.
+  f.ready();
+  assert.equal(f.counts.render, 2);
+  assert.equal(f.writes.length, 2);
+  assert.equal(f.frames.size, 0);
+  assert.equal(f.writes.at(-1)[1].lastSeq, 105);
+  assert.equal(f.elements.get("connection-text").textContent, "Caught up · 5 missed balls");
+  assert.equal(f.elements.get("connection-detail").textContent, "13 runs · 1 wicket");
+  assert.match(f.document.title, /IND 26\/1 \(3.1 ov\).*LIVE/);
+  assert.equal(f.counts.pulse, 0);
+
+  f.send(106, 0); f.flush();
+  assert.equal(f.counts.pulse, 1);
+  f.reduceMotion(true);
+  f.send(107, 2); f.flush();
+  assert.equal(f.counts.pulse, 1);
+  f.send(108, 1); f.close();
+  assert.equal(f.writes.at(-1)[1].lastSeq, 108);
+  assert.equal(f.writes.length, 5);
+  assert.equal(f.evaluate("state.lastSeq"), 108);
+  assert.match(f.document.title, /OFFLINE/);
+});
+
+test("first connection avoids false catch-up, rejects a sequence gap, and updates theme UI", () => {
+  const f = fixture();
+  f.connect(false); f.send(101, 1); f.ready();
+  assert.equal(f.elements.get("connection-text").textContent, "Live connection");
+  assert.equal(f.counts.pulse, 0);
+  f.send(103, 4);
+  assert.equal(f.socketState(), 3);
+  assert.equal(f.evaluate("state.lastSeq"), 101);
+
+  assert.equal(f.document.documentElement.dataset.theme, "light");
+  f.evaluate('setTheme("dark")');
+  assert.equal(f.document.documentElement.dataset.theme, "dark");
+  assert.equal(f.elements.get("theme-button")["aria-pressed"], "true");
+  f.evaluate('setTheme("light")');
+  assert.equal(f.elements.get("theme-button")["aria-pressed"], "false");
+});

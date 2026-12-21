@@ -19,4 +19,6 @@ export async function verifyPassword(password, hash) {
 }
 export const emailValid = email => typeof email === 'string' && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 export const passwordValid = password => typeof password === 'string' && password.length >= 8 && password.length <= 128;
-export function publicUser({id,email,name,role}) { return {id,email,name,role}; }
+export function publicUser({id,email,name,role,email_verified}) {
+  return {id,email,name,role,emailVerified: Boolean(email_verified)};
+}

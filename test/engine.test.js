@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMatch, deliver, snapshot, pointsFor, MAX_OVERS } from '../src/engine.js';
+import { createMatch, deliver, snapshot, pointsFor, MAX_OVERS } from '../backend/engine.js';
 
 test('illegal deliveries never consume legal balls; run rate and over settlement are exact', () => {
   let state = createMatch();

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MatchAI, facts, locallyAbusive, safeCommentary } from '../src/ai.js';
-import { createMatch, deliver, snapshot } from '../src/engine.js';
-import { GENERATED_COMMENTARY } from '../src/commentary-bank.js';
-import { OUTCOMES } from '../src/engine.js';
+import { MatchAI, facts, locallyAbusive, safeCommentary } from '../backend/ai.js';
+import { createMatch, deliver, snapshot } from '../backend/engine.js';
+import { GENERATED_COMMENTARY } from '../backend/commentary-bank.js';
+import { OUTCOMES } from '../backend/engine.js';
 
 test('precomputed Gemini bank covers every simulated outcome with a grounded line', () => {
   for (const outcome of Object.keys(OUTCOMES)) {

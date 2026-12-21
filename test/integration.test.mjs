@@ -53,7 +53,7 @@ async function assertFanout(t, sockets, event) {
   const spread = Math.max(...receptionTimes) - Math.min(...receptionTimes);
   assert.ok(Number.isFinite(event.message.timestamp), 'Event must include a valid numeric timestamp');
   const maxLag = Math.max(...receptionTimes) - event.message.timestamp;
-  t.diagnostic(`50 listeners, sequence ${sequence}, receipt spread ${spread}ms, event-to-last-listener ${maxLag}ms`);
+  t.diagnostic(`${sockets.length} listeners, sequence ${sequence}, receipt spread ${spread}ms, event-to-last-listener ${maxLag}ms`);
   assert.ok(spread <= 1000, `Fanout spread was ${spread}ms`);
   assert.ok(maxLag >= 0 && maxLag <= 1000, `Event-to-listener delay was ${maxLag}ms`);
   for (const delivery of deliveries) assert.deepEqual(delivery.message, event.message);
@@ -97,13 +97,22 @@ test('signup, login, validation and admin authorization', async () => {
   await request(`${matchPath}/chat`, { method: 'POST', body: { text: 'anonymous message' }, expected: 401 });
   await request(`${matchPath}/chat`, { method: 'POST', body: { text: 'invalid session' }, token: 'malformed-token', expected: 401 });
   await request(`${matchPath}/predictions`, { method: 'POST', body: { innings: 1, over: 1, bucket: '0-5' }, expected: 401 });
+  await request('/api/admin/status',{expected:401});
+  await request('/api/admin/status',{token:registered.token,expected:403});
 });
 
-test('50 concurrent WebSockets receive identical live balls within one second and replay on reconnect', { timeout: 30000 }, async (t) => {
+test('concurrent WebSockets receive identical live balls within one second and replay on reconnect', { timeout: 30000 }, async (t) => {
   assertLocalTarget();
   const initial = await getMatch();
-  const sockets = Array.from({ length: 50 }, () => connectSocket(`/ws?matchId=demo&since=${initial.lastSeq}`));
-  t.after(() => Promise.all(sockets.map((socket) => socket.close())));
+  const clientCount=Number(process.env.TEST_WS_CLIENTS||50);
+  assert.ok(Number.isInteger(clientCount)&&clientCount>=50&&clientCount<=250,'Use 50–250 local WebSocket clients');
+  const sockets = Array.from({ length: clientCount }, () => connectSocket(`/ws?matchId=demo&since=${initial.lastSeq}`));
+  t.after(async()=>{
+    // Stagger teardown so local emulator close handshakes are not overloaded by
+    // hundreds of simultaneous test-client shutdowns after delivery was measured.
+    for(let start=0;start<sockets.length;start+=25)
+      await Promise.all(sockets.slice(start,start+25).map(socket=>socket.close()));
+  });
   await Promise.all(sockets.map((socket) => socket.opened));
   // Take a new sequence boundary after all subscriptions are established.
   const baseline = (await getMatch()).lastSeq;
@@ -232,10 +241,11 @@ test('chat validates text, rejects abuse and rate limits message bursts', async 
   await request(`${matchPath}/chat`, { method: 'POST', token, body: { text: '' }, expected: 400 });
   await request(`${matchPath}/chat`, { method: 'POST', token, body: { text: 'You are a fucking idiot' }, expected: 422 });
   const marker = randomUUID();
-  for (let index = 0; index < 5; index += 1) {
-    await request(`${matchPath}/chat`, { method: 'POST', token, body: { text: `Great cricket ${marker} ${index}` }, expected: 201 });
-  }
-  await request(`${matchPath}/chat`, { method: 'POST', token, body: { text: `Another message ${marker}` }, expected: 429 });
+  // Launch a genuine burst. Sequential Gemini requests can take more than ten seconds.
+  const burst = await Promise.all(Array.from({length:6}, (_,index) =>
+    request(`${matchPath}/chat`, {method:'POST',token,body:{text:`Great cricket ${marker} ${index}`},expected:[201,429]})));
+  assert.equal(burst.filter(result=>result.status===201).length,5);
+  assert.equal(burst.filter(result=>result.status===429).length,1);
   const { data } = await request(`${matchPath}/chat`);
   assert.ok(Array.isArray(data.messages));
   assert.equal(data.messages.filter((message) => message.text.includes(marker)).length, 5);
@@ -269,6 +279,10 @@ test('admin simulation produces deterministic wide, no-ball and single events', 
     email: process.env.TEST_ADMIN_EMAIL, password: process.env.TEST_ADMIN_PASSWORD,
   } });
   assert.equal(admin.user.role, 'admin');
+  const {data:health}=await request('/api/admin/status',{token:admin.token});
+  assert.ok(health.connectedClients>=0&&health.registeredFans>=health.verifiedFans);
+  assert.ok(health.lastSeq>=0&&health.ballIntervalMs<=3000);
+  assert.ok(health.aiCallsToday<=health.aiDailyLimit);
   await request(`${matchPath}/simulate`, { method: 'POST', token: admin.token, body: { outcome: 'invalid' }, expected: 400 });
   for (const outcome of ['wide', 'no-ball', 'single']) {
     const result = await poll(async () => {
