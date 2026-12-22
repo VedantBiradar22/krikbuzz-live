@@ -210,6 +210,26 @@ input[aria-invalid="true"] { border-color:var(--red); }
 .match-list-card .score-stage { min-height:35px; }
 .match-list-card .button { margin-top:8px; }
 .match-list > .empty { border:1px solid var(--line); background:var(--subtle); border-radius:8px; padding:24px 16px; }
+.matches-heading, .fixture-meta, .fixture-score { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.matches-heading { flex-wrap:wrap; margin-bottom:12px; }
+.matches-heading h2, .fixture-meta h4 { margin:0; }
+.match-series { display:grid; gap:8px; }
+.match-series-title { margin:0; padding:10px 14px; border-left:4px solid var(--green); border-radius:5px; background:var(--subtle); font-size:.95rem; }
+.fixture-meta h4 { font-size:.85rem; }
+.fixture-score { min-height:34px; }
+.fixture-score-figures { display:inline-flex; align-items:baseline; gap:.35rem; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.fixture-score-figures strong { font-size:1.21rem; }
+.fixture-score-figures .muted { font-size:.8rem; }
+.fixture-result { margin:4px 0 0; color:var(--green); font-weight:700; }
+.fixture-actions { display:flex; flex-wrap:wrap; gap:2px 14px; border-top:1px solid var(--line); }
+.fixture-action { border:0; background:transparent; color:inherit; cursor:pointer; font:inherit; font-size:.87rem; min-height:44px; padding:6px 4px; text-decoration:underline; text-underline-offset:3px; }
+.fixture-live { background:var(--broadcast); color:var(--broadcast-ink); }
+#result-score .fixture-score + .fixture-score { border-top:1px solid var(--line); }
+.wicket-settings { order:3; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 16px; border-top:1px solid var(--line); padding:16px 0 0; }
+.wicket-settings h2, .wicket-settings p { margin:0; }
+.wicket-settings h2 { font-size:1rem; }
+.wicket-settings p { font-size:.88rem; }
+.wicket-settings > .feedback { flex-basis:100%; min-height:0; }
 footer { order:3; display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px; padding:8px 0; font-size:.76rem; color:var(--muted); }
 footer span:first-child { font-weight:700; }
 .bottom-nav { position:fixed; inset:auto 0 0; background:var(--surface); border-top:1px solid var(--line); z-index:5; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); padding:4px 7px max(4px,env(safe-area-inset-bottom)); gap:3px; }
@@ -237,6 +257,7 @@ body[data-view="matches"] #match,body[data-view="matches"] .dashboard { display:
   body[data-view="live"] .feed-tabs { order:5; }
   body[data-view="live"] :is(#scorecard,#commentary,#overs-panel) { order:6; }
   body[data-view="live"] footer { order:7; }
+  body[data-view="live"] .wicket-settings { order:7; }
 }
 @media(min-width:960px) {
   .header-inner { padding:8px 24px; gap:12px; }

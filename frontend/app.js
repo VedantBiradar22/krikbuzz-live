@@ -135,7 +135,7 @@ function displayConnection(kind, label) {
   refreshTabTitle();
   $("commentary-status").classList.toggle("disconnected", kind !== "live");
   renderMatchStatus();
-  if (state.view === "matches") renderMatchList();
+  if (state.view === "matches" && state.matchFilter === "live") renderMatchList();
 }
 function markOffline() {
   displayConnection("offline", state.match ? "Offline · cached score" : "Offline · retrying");
@@ -216,7 +216,7 @@ function renderMatch() {
   });
   $("compact-batters").replaceChildren(...activeBatters);
   $("compact-bowler").replaceChildren(el("span", "", "BOWLER"), el("strong", "", bowlerName || "—"));
-  if (state.view === "matches") renderMatchList();
+  if (state.view === "matches" && state.matchFilter === "live") renderMatchList();
   $("first-innings").hidden = !match.firstInnings;
   if (match.firstInnings) {
     const first = match.firstInnings;
@@ -297,7 +297,7 @@ function renderCommentary() {
     const content = el("div");
     const title = ball.wicket ? "Wicket" : ball.batterRuns === 6 ? "Six" : ball.batterRuns === 4 ? "Four" : ballDescription(ball);
     content.append(el("h3", "", title), el("p", "", ball.commentary || [ball.bowler, ball.batter].filter(Boolean).join(" to ")));
-    if (ball.commentarySource) content.append(el("small", "delivery-source", "Commentary · " + ball.commentarySource));
+    if (ball === filtered[0] && ball.commentarySource === "gemini") content.append(el("small", "delivery-source", "AI-assisted commentary"));
     article.append(marker, content);
     return article;
   });
@@ -552,7 +552,7 @@ function renderChat() {
     row.append(content);
     return row;
   });
-  if (!rows.length) rows.push(el("p", "empty", "The match room is quiet. Start the conversation."));
+  if (!rows.length) rows.push(el("p", "empty", "No messages yet."));
   list.replaceChildren(...rows);
   if (follow) list.scrollTop = list.scrollHeight;
 }
@@ -580,6 +580,7 @@ async function refreshPredictions() {
   }
 }
 function renderAccount() {
+  renderWicketAlerts();
   $("admin-button").hidden = state.account?.user?.role !== "admin";
   if ($("admin-button").hidden && $("admin-dialog").open) $("admin-dialog").close();
   $("account-button").textContent = state.account ? "Log out" : "Log in";
@@ -869,7 +870,7 @@ $("ask-form").addEventListener("submit", async event => {
   history.scrollTop = history.scrollHeight;
   try {
     const data = await request(BASE + "/ask", { method: "POST", body: { question } });
-    $("ask-answer").replaceChildren(el("p", "", data.answer || "No answer available."), el("small", "", data.source ? "Source · " + data.source : ""));
+    $("ask-answer").replaceChildren(el("p", "", data.answer || "No answer available."), el("small", "", data.source === "gemini" ? "AI-assisted · match data" : "Match data"));
     input.value = "";
     history.scrollTop = history.scrollHeight;
   } catch (error) { $("ask-answer").replaceChildren(el("p", "", readableError(error))); }
@@ -884,31 +885,98 @@ document.querySelectorAll("[data-filter]").forEach(button => button.addEventList
   });
   renderCommentary();
 }));
+let recentMatches;
+let resultsRequest;
+let resultsFailed = false;
+
+function fixtureScore(team, innings) {
+  const row = el("div", "fixture-score");
+  const score = el("span", "fixture-score-figures");
+  if (innings) {
+    score.append(el("strong", "", innings.runs + "/" + innings.wickets), el("span", "muted", "(" + innings.overs + " ov)"));
+  } else score.append(el("span", "muted", "Yet to bat"));
+  row.append(teamIdentity(team), score);
+  return row;
+}
+function fixtureAction(label, action) {
+  const button = el("button", "fixture-action", label);
+  button.type = "button";
+  button.addEventListener("click", action);
+  return button;
+}
+function openMatchDetails(view) {
+  goToView("live");
+  document.querySelector('[data-feed-view="' + view + '"]').click();
+}
+function renderFixture(match, recent, existing) {
+  const meta = el("div", "fixture-meta");
+  const status = recent || match.result ? "Final" : state.connection === "offline" ? "Saved score" : state.connection === "live" ? "Live" : "Connecting";
+  meta.append(el("h4", "", "Match " + match.cycle + " · 5 overs"), el("span", status === "Live" ? "tag fixture-live" : "tag", status));
+  const activeInnings = {...match, overs:oversValue(match)};
+  const home = recent ? match.firstInnings : match.innings === 1 ? activeInnings : match.firstInnings;
+  const away = recent ? match.secondInnings : match.innings === 2 ? activeInnings : null;
+  const remaining = (match.maxOvers || 5) * 6 - match.legalBalls;
+  const chase = match.innings === 2 && match.target && remaining > 0
+    ? teamName(match.teamB) + " need " + (match.target - match.runs) + " off " + remaining + " balls"
+    : recent ? "" : match.inningsEnded ? "Innings break" : teamName(match.battingTeam) + " batting";
+  const result = el("p", "fixture-result", match.result || chase);
+  result.hidden = !(match.result || chase);
+  const details = [meta, fixtureScore(match.teamA, home), fixtureScore(match.teamB, away), result];
+  if (existing) {
+    details.forEach((detail, index) => existing.children[index].replaceWith(detail));
+    return existing;
+  }
+  const card = el("article", "match-list-card");
+  card.append(...details);
+  const actions = el("div", "fixture-actions");
+  if (recent) {
+    actions.append(fixtureAction("Final score", () => {
+      $("result-title").textContent = teamName(match.teamA) + " v " + teamName(match.teamB);
+      $("result-score").replaceChildren(fixtureScore(match.teamA, home), fixtureScore(match.teamB, away), el("p", "fixture-result", match.result));
+      $("result-dialog").showModal();
+    }));
+  } else {
+    actions.append(fixtureAction("Live score", () => goToView("live")),
+      fixtureAction("Scorecard", () => openMatchDetails("scorecard")),
+      fixtureAction("Commentary", () => openMatchDetails("commentary")));
+  }
+  card.append(actions);
+  return card;
+}
 function renderMatchList() {
-  const match = state.match;
+  const list = $("match-list");
   const filter = state.matchFilter;
-  const status = match?.result ? "completed" : match?.status;
-  if (!match || status !== filter) {
-    const text = !match && filter === "live" && state.connection === "connecting" ? "Loading matches…" : "No " + filter + " matches right now.";
-    $("match-list").replaceChildren(el("p","empty",text));
+  const matches = filter === "recent" ? recentMatches : filter === "live" && state.match ? [state.match] : [];
+  if (!matches?.length) {
+    const text = filter === "recent" ? resultsFailed ? "Couldn’t load recent results." : recentMatches ? "No completed matches yet." : "Loading recent results…"
+      : filter === "upcoming" ? "No fixtures scheduled. The next demo starts when the live match ends."
+      : state.connection === "connecting" ? "Loading the live match…" : "The live score is unavailable.";
+    const empty = el("div", "empty", text);
+    if (filter === "recent" && resultsFailed) empty.append(fixtureAction("Try again", loadRecentMatches));
+    list.replaceChildren(empty);
     return;
   }
-  const card = el("div","match-list-card");
-  const heading = el("div","opponent-line"), meta = el("strong","",status === "live" ? "LIVE · MATCH DEMO" : "COMPLETED · MATCH DEMO");
-  heading.append(meta,el("span","",match.target ? "Target " + match.target : match.format));
-  const opponent = el("div","opponent-line");
-  opponent.append(teamIdentity(match.bowlingTeam),el("strong","",match.firstInnings ? match.firstInnings.runs + "/" + match.firstInnings.wickets + " (" + match.firstInnings.overs + " ov)" : "Yet to bat"));
-  const score = el("div","score-stage");
-  const batting = teamIdentity(match.battingTeam);
-  batting.classList.add("batting-label");
-  const total = el("span","score-total");
-  total.append(el("strong","score-number",match.runs + "/" + match.wickets),el("span","list-overs","(" + oversValue(match) + " ov)"));
-  score.append(batting,total);
-  const button = el("button","button button-primary full-width","Open match →");
-  button.type = "button";
-  button.addEventListener("click",() => goToView("live"));
-  card.append(heading,opponent,score,button);
-  $("match-list").replaceChildren(card);
+  const liveCard = filter === "live" && list.dataset.filter === "live"
+    ? list.querySelector(".match-list-card") : null;
+  if (liveCard) {
+    renderFixture(matches[0], false, liveCard);
+    return;
+  }
+  const series = el("section", "match-series");
+  series.append(el("h3", "match-series-title", "India v Australia · 5-over exhibition"), ...matches.map(match => renderFixture(match, filter === "recent")));
+  list.replaceChildren(series);
+  list.dataset.filter = filter;
+}
+function loadRecentMatches() {
+  if (state.matchFilter !== "recent" || resultsRequest) return;
+  resultsFailed = false;
+  renderMatchList();
+  resultsRequest = request(BASE + "/results").then(data => { recentMatches = data.matches || []; })
+    .catch(() => { resultsFailed = true; })
+    .finally(() => {
+      resultsRequest = null;
+      if (state.view === "matches" && state.matchFilter === "recent") renderMatchList();
+    });
 }
 function setView(view) {
   const accepted = ["live","predictions","chat","ask","matches"];
@@ -925,7 +993,7 @@ function setView(view) {
     if (button.dataset.view === state.view) button.setAttribute("aria-current","page");
     else button.removeAttribute("aria-current");
   });
-  if (state.view === "matches") renderMatchList();
+  if (state.view === "matches") { renderMatchList(); loadRecentMatches(); }
   if (state.view === "predictions") refreshPredictions();
 }
 function goToView(view) {
@@ -943,6 +1011,7 @@ document.querySelectorAll("[data-match-filter]").forEach(button => button.addEve
   state.matchFilter = button.dataset.matchFilter;
   document.querySelectorAll("[data-match-filter]").forEach(item => item.setAttribute("aria-pressed",String(item === button)));
   renderMatchList();
+  loadRecentMatches();
 }));
 document.querySelectorAll("[data-feed-view]").forEach(button => button.addEventListener("click",() => {
   const view = button.dataset.feedView;
@@ -969,12 +1038,67 @@ if (SpeechRecognition) {
     recognition.lang = "en-IN";
     recognition.interimResults = false;
     recognition.onstart = () => { $("voice-button").disabled = true; feedback("voice-feedback", "Listening…"); };
-    recognition.onresult = event => { $("question").value = event.results[0][0].transcript; $("question").focus(); feedback("voice-feedback", "Voice text ready to submit."); };
+    recognition.onresult = event => { $("question").value = event.results[0][0].transcript; $("question").focus(); feedback("voice-feedback", "Check your question, then send it."); };
     recognition.onerror = () => feedback("voice-feedback", "Voice input is unavailable. Type your question instead.", true);
     recognition.onend = () => { $("voice-button").disabled = false; };
     try { recognition.start(); } catch { feedback("voice-feedback", "Voice input could not start.", true); }
   });
 }
+const pushSupported = window.isSecureContext && "serviceWorker" in navigator &&
+  "PushManager" in window && "Notification" in window;
+const serviceWorker = "serviceWorker" in navigator
+  ? navigator.serviceWorker.register("/service-worker.js").catch(() => null) : Promise.resolve(null);
+const wicketAlertsKey = "krikbuzz-wicket-alerts-v1";
+let alertsBusy = false;
+
+function renderWicketAlerts() {
+  const button = $("wicket-alerts-button");
+  button.disabled = alertsBusy || !pushSupported;
+  if (!pushSupported) {
+    feedback("wicket-alerts-feedback", "Wicket alerts aren’t available in this browser.");
+    return;
+  }
+  const enabled = state.account && readStored(localStorage, wicketAlertsKey) === state.account.user.id;
+  button.textContent = enabled ? "Turn off alerts" : "Turn on alerts";
+}
+$("wicket-alerts-button").addEventListener("click", async () => {
+  if (!pushSupported || alertsBusy) return;
+  if (!state.account) { openAuth(); return; }
+  const {token, user} = state.account;
+  const enabled = readStored(localStorage, wicketAlertsKey) === user.id;
+  alertsBusy = true;
+  renderWicketAlerts();
+  feedback("wicket-alerts-feedback", "");
+  try {
+    if (!enabled && await Notification.requestPermission() !== "granted") {
+      throw new Error("Allow notifications in your browser to get wicket alerts.");
+    }
+    const registration = await serviceWorker;
+    if (!registration) throw new Error("Couldn’t start browser notifications.");
+    const active = registration.active ? registration : await navigator.serviceWorker.ready;
+    let subscription = await active.pushManager.getSubscription();
+    if (state.account?.token !== token) return;
+    if (enabled) {
+      if (subscription) {
+        await request("/api/push/unsubscribe", {method:"POST",auth:true,body:{endpoint:subscription.endpoint}});
+        await subscription.unsubscribe();
+      }
+      writeStored(localStorage, wicketAlertsKey, null);
+      feedback("wicket-alerts-feedback", "Wicket alerts are off.");
+    } else {
+      const {publicKey} = await request("/api/push/key", {auth:true});
+      if (!publicKey) throw new Error("Wicket alerts aren’t available right now.");
+      const key = Uint8Array.from(atob(publicKey.replace(/-/g,"+").replace(/_/g,"/")), char => char.charCodeAt(0));
+      subscription ||= await active.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+      if (state.account?.token !== token) return;
+      const {endpoint, keys} = subscription.toJSON();
+      await request("/api/push/subscribe", {method:"POST",auth:true,body:{endpoint,keys}});
+      writeStored(localStorage, wicketAlertsKey, user.id);
+      feedback("wicket-alerts-feedback", "Wicket alerts are on for this browser.");
+    }
+  } catch (error) { handleAuthFailure(error, "wicket-alerts-feedback"); }
+  finally { alertsBusy = false; renderWicketAlerts(); }
+});
 window.addEventListener("online", () => {
   clearTimeout(state.retry);
   state.retry = null;
@@ -996,4 +1120,3 @@ if (cached?.match) {
 renderAccount();
 setView(location.hash.slice(1));
 loadMatch();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/service-worker.js").catch(() => {});

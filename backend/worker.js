@@ -4,8 +4,10 @@ import { randomHex, digest, hashPassword, verifyPassword, emailValid, passwordVa
 import { MatchAI, facts, summaryFacts, locallyAbusive } from './ai.js';
 import { emailConfigured, generateCode, codeDigest, sendCode } from './email.js';
 import { encodeState, decodeState, encodeBall, decodeBall } from './storage.js';
+import { completedMatch } from './history.js';
+import { pushEndpoint, validSubscription, vapidConfig, sendPush } from './push.js';
 
-const API_HEADERS = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type',
+const API_HEADERS = {'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type',
   'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const json=(value,status=200)=>Response.json(value,{status,headers:API_HEADERS});
 const fail=(status,error)=>json({error},status);
@@ -62,6 +64,7 @@ export class MatchRoom extends DurableObject {
     this.ctx=ctx;this.env=env;this.sql=ctx.storage.sql;
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS balls(seq INTEGER PRIMARY KEY, state TEXT NOT NULL, event TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS match_results(cycle INTEGER PRIMARY KEY, result TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, password TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'fan');
       CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS throttles(key TEXT PRIMARY KEY, window INTEGER NOT NULL, count INTEGER NOT NULL);
@@ -73,6 +76,8 @@ export class MatchRoom extends DurableObject {
       CREATE TABLE IF NOT EXISTS rankings(user_id TEXT PRIMARY KEY, points INTEGER NOT NULL DEFAULT 0, correct INTEGER NOT NULL DEFAULT 0, predictions INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS chat_user_time ON chat(user_id,created_at);
+      CREATE TABLE IF NOT EXISTS push_subscriptions(endpoint TEXT PRIMARY KEY, user_id TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL) WITHOUT ROWID;
+      CREATE INDEX IF NOT EXISTS push_user ON push_subscriptions(user_id);
     `);
     if(!this.rows('PRAGMA table_info(users)').some(column=>column.name==='email_verified')){
       this.sql.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0');
@@ -87,8 +92,18 @@ export class MatchRoom extends DurableObject {
     const latest=this.one('SELECT state,event FROM balls ORDER BY seq DESC LIMIT 1');
     this.state=latest?decodeState(latest.state):createMatch();
     this.last=latest?this.deserialize(latest):null;
+    if(!ctx.storage.kv.get('match-results-ready')){
+      ctx.storage.transactionSync(()=>{
+        for(const row of this.rows('SELECT state FROM balls ORDER BY seq DESC LIMIT 600')){
+          const result=completedMatch(decodeState(row.state));
+          if(result)this.sql.exec('INSERT OR IGNORE INTO match_results(cycle,result) VALUES(?,?)',result.cycle,JSON.stringify(result));
+        }
+        ctx.storage.kv.put('match-results-ready',true);
+      });
+    }
     this.ai=new MatchAI(ctx.storage,env);
     this.emailRequests=new Set();
+    this.vapid=vapidConfig(env);
     this.latestSummary=ctx.storage.kv.get('latest-summary') || null;
     this.interval=Math.min(3000,Math.max(2500,Number(env.BALL_INTERVAL_MS)||2500));
     this.lastManual=0;
@@ -134,6 +149,8 @@ export class MatchRoom extends DurableObject {
     let rankingsChanged=false;
     this.ctx.storage.transactionSync(()=>{
       this.sql.exec('INSERT INTO balls(seq,state,event) VALUES(?,?,?)',ball.seq,encodeState(state),encodeBall(ball));
+      const matchResult=completedMatch(state);
+      if(matchResult)this.sql.exec('INSERT INTO match_results(cycle,result) VALUES(?,?)',matchResult.cycle,JSON.stringify(matchResult));
       if(completed){
         // Exactly one score update for a pending prediction, committed with its final ball.
         const correct=bucketFor(completed.runs), lower=BUCKETS.indexOf(correct)-1, upper=BUCKETS.indexOf(correct)+1;
@@ -148,6 +165,7 @@ export class MatchRoom extends DurableObject {
     this.state=state;this.last={...ball,scoreboard};
     if(summary)this.latestSummary=state.inningsSummary;
     this.broadcast(this.last,true);
+    if(ball.wicket&&this.vapid)this.ctx.waitUntil(this.notifyWicket(ball,scoreboard).catch(()=>{}));
     if(rankingsChanged) this.broadcast({type:'leaderboard',leaderboard:this.leaderboard()});
     if(summary){
       const baseline=state.inningsSummary;
@@ -240,6 +258,45 @@ export class MatchRoom extends DurableObject {
     const user=this.one('SELECT u.id,u.email,u.name,u.role,u.email_verified FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?',hash,Date.now());
     if(!user)throw new HttpError(401,'Session expired. Sign in again.');
     return user;
+  }
+  async managePush(request,subscribe){
+    const user=await this.currentUser(request);
+    if(!this.vapid&&subscribe)throw new HttpError(503,'Wicket alerts are unavailable');
+    const input=await body(request);
+    if(!pushEndpoint(input.endpoint))invalid('Unsupported push subscription');
+    if(!subscribe){
+      this.sql.exec('DELETE FROM push_subscriptions WHERE endpoint=? AND user_id=?',input.endpoint,user.id);
+      return json({status:'ok'});
+    }
+    await this.throttle(request,'push-subscribe',12,3600000,user.id);
+    if(!await validSubscription(input))invalid('Invalid push subscription keys');
+    this.ctx.storage.transactionSync(()=>{
+      const row=this.one('SELECT user_id FROM push_subscriptions WHERE endpoint=?',input.endpoint);
+      if(row&&row.user_id!==user.id)throw new HttpError(409,'This browser subscription belongs to another account');
+      const count=this.one('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id=?',user.id).n;
+      const total=this.one('SELECT COUNT(*) AS n FROM push_subscriptions').n;
+      if(!row&&(count>=2||total>=24))throw new HttpError(429,'Wicket alert subscription limit reached');
+      this.sql.exec(`INSERT INTO push_subscriptions(endpoint,user_id,p256dh,auth) VALUES(?,?,?,?)
+        ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh,auth=excluded.auth`,input.endpoint,user.id,input.keys.p256dh,input.keys.auth);
+    });
+    return json({status:'ok'});
+  }
+  async notifyWicket(ball,scoreboard){
+    const day=Math.floor(Date.now()/86400000);
+    const usage=this.ctx.storage.kv.get('wicket-push-budget');
+    const used=usage?.day===day?usage.count:0;
+    const remaining=1500-used;
+    if(remaining<=0)return;
+    const subscriptions=this.rows('SELECT endpoint,p256dh,auth FROM push_subscriptions LIMIT ?',Math.min(24,remaining));
+    if(!subscriptions.length)return;
+    this.ctx.storage.kv.put('wicket-push-budget',{day,count:used+subscriptions.length});
+    const payload={title:`Wicket: ${ball.batter}`,body:`${scoreboard.battingTeam} ${scoreboard.runs}/${scoreboard.wickets} (${scoreboard.overs} ov) · Demo match`,url:'/#live',tag:`wicket-${ball.seq}`};
+    for(let i=0;i<subscriptions.length;i+=6){
+      await Promise.allSettled(subscriptions.slice(i,i+6).map(async subscription=>{
+        const status=await sendPush(subscription,payload,this.vapid);
+        if(status===404||status===410)this.sql.exec('DELETE FROM push_subscriptions WHERE endpoint=? AND p256dh=? AND auth=?',subscription.endpoint,subscription.p256dh,subscription.auth);
+      }));
+    }
   }
   async issue(user,status=200,expectedPassword=null){
     const token=randomHex(32),hash=await digest(token);
@@ -422,7 +479,11 @@ export class MatchRoom extends DurableObject {
     try{
       if(method==='OPTIONS')return new Response(null,{status:204,headers:API_HEADERS});
       if(path==='/ws')return this.websocket(request,url);
+      if(method==='GET'&&path==='/api/push/key')return json({publicKey:this.vapid?.publicKey??null});
+      if(method==='POST'&&path==='/api/push/subscribe')return await this.managePush(request,true);
+      if(method==='POST'&&path==='/api/push/unsubscribe')return await this.managePush(request,false);
       if(method==='GET'&&path==='/api/matches')return json({matches:[this.current()]});
+      if(method==='GET'&&path==='/api/matches/demo/results')return json({matches:this.rows('SELECT result FROM match_results ORDER BY cycle DESC LIMIT 15').map(row=>JSON.parse(row.result))});
       if(method==='POST'&&path==='/api/auth/signup')return await this.signup(request);
       if(method==='POST'&&path==='/api/auth/login')return await this.login(request);
       if(method==='POST'&&path==='/api/auth/otp/request')return await this.requestCode(request);

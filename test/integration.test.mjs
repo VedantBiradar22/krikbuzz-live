@@ -73,9 +73,20 @@ test('public health, match list and scorecard are coherent', async () => {
   const { data: scorecard } = await request(`${matchPath}/scorecard`);
   assertScoreboard(scorecard.match);
   assert.ok(scorecard.match.lastSeq >= match.lastSeq);
+  const {data:recent}=await request(`${matchPath}/results`);
+  assert.ok(Array.isArray(recent.matches)&&recent.matches.length<=15);
+  const current=(await getMatch()).lastSeq;
+  for(const entry of recent.matches){
+    assert.ok(entry.cycle>0&&entry.result&&entry.firstInnings&&entry.secondInnings);
+    assert.ok(entry.lastSeq<=current);
+  }
   const root = await fetch(baseUrl, { signal: AbortSignal.timeout(10000) });
   assert.equal(root.status, 200);
   assert.match(root.headers.get('content-type') ?? '', /text\/html/);
+  assert.match(root.headers.get('content-security-policy')??'', /frame-ancestors 'none'/);
+  assert.equal(root.headers.get('x-content-type-options'),'nosniff');
+  const foreign=await fetch(new URL('/api/health',baseUrl),{headers:{Origin:'https://outside.example'}});
+  assert.equal(foreign.headers.get('access-control-allow-origin'),null);
 });
 
 test('signup, login, validation and admin authorization', async () => {

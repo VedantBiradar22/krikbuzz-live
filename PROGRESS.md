@@ -29,6 +29,8 @@ Build an original India AI Open Full Stack Developer (Build) entry. The competit
 
 ## Next actions
 
+- Dec 22 local milestone: reviewed the supplied production checklist, added same-origin API access and static security headers, and recorded zero vulnerabilities from npm audit. Added Live/Recent/Upcoming match lists, SQLite-backed recent results, original cricket copy, and wicket Web Push. The full contest suite passed 8/8; 50 local listeners received events within 11 ms. The isolated Worker push test verified encrypted dispatch, subscription ownership and stale-subscription cleanup. Real provider delivery and microphone capture still need device verification.
+
 - Finish external Brevo IP authorization and verify actual OTP delivery; browser signup and reset use a six-digit code, while required three-field signup creates an unverified fan. Confirm the public demo sender can be authorized under Brevo IP security without weakening existing protections.
 - Private backup milestone; obtain explicit Cloudflare deployment approval after the participant reviews the demo.
 - Test public URL, offline/mobile behavior, free-tier health and live 50-client results. Strengthen bonus and walkthrough material on subsequent real workdays.

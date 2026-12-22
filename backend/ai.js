@@ -145,7 +145,7 @@ export class MatchAI {
   }
   commentary(ball) {
     const body = this.bank?.[ball.outcome];
-    return {commentary:`${ball.batter} · ${body || FALLBACK[ball.outcome]}`,commentarySource:body?'gemini':'data'};
+    return {commentary:`${ball.bowler} to ${ball.batter}. ${body || FALLBACK[ball.outcome]}`,commentarySource:body?'gemini':'data'};
   }
   async moderate(text) {
     if (locallyAbusive(text)) return {allowed:false,source:'local'};

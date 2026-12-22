@@ -27,6 +27,7 @@ Test fan login: configure `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` in `.dev.vars
 | POST /api/auth/otp/request | {email,purpose} with `signup` or `reset`; returns {status:"ok"} |
 | POST /api/auth/reset | {email,code,password}; returns {status:"ok"} and revokes old sessions |
 | GET /api/matches | {matches:[...]} with demo |
+| GET /api/matches/demo/results | {matches:[...]} latest completed simulated fixtures (maximum 15) |
 | GET /api/matches/demo/balls?since=SEQ | {balls:[...]} in sequence order, exclusive cursor |
 | WS /ws?matchId=demo&since=SEQ | Individual JSON ball events with increasing seq; replay then live |
 | POST /api/matches/demo/predictions | {innings,over,bucket,cycle?}; exact buckets 0-5, 6-10, 11+ |
@@ -50,8 +51,10 @@ Use Authorization: Bearer TOKEN for authenticated actions. Innings and predictio
 | M6 AI | Cached outcome commentary, intent-grounded questions and source-labelled fallback |
 | M7 UX | Responsive UI, semantic controls, state feedback and screen-reader basics |
 | G2 Highlights | Three computed innings facts, Gemini-selected ordering |
-| Bonus | PWA app shell and cached scorecard, browser-compatible voice input |
-| G1 and background push | Not implemented. Single durable match owner with a documented path to sharded fan-out |
+| Bonus | Opt-in wicket Web Push, installable PWA with a cached scorecard, and voice input for Ask the Match on supported browsers |
+| G1 | Planned regional fan-out. The contest build uses a single durable match owner |
+
+Matches shows the live simulator fixture and its actual recent final scores. Upcoming has an empty state because the demo has no separate fixture schedule. Wicket alerts require notification permission, a signed-in account, a browser with Web Push, and the VAPID bindings in [.env.example](.env.example). The demo permits 24 active subscriptions and 1,500 push attempts per UTC day. Voice input lets fans edit the transcription before sending.
 
 Local contract evidence is documented in [PROGRESS.md](PROGRESS.md). Real Gemini and public deployment require separate verification.
 
@@ -60,6 +63,7 @@ Local contract evidence is documented in [PROGRESS.md](PROGRESS.md). Real Gemini
 ```bash
 npm test
 npm run test:otp
+npm run test:push
 npm run check
 # Run in a second terminal while npm run dev is running:
 npm run test:integration
