@@ -1020,6 +1020,10 @@ function setView(view) {
   });
   if (state.view === "matches") { renderMatchList(); loadRecentMatches(); }
   if (state.view === "predictions") refreshPredictions();
+  if (state.view === "chat") requestAnimationFrame(() => {
+    const list = $("chat-list");
+    list.scrollTop = list.scrollHeight;
+  });
 }
 function goToView(view) {
   if (location.hash !== "#" + view) location.hash = view;
