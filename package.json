@@ -13,6 +13,7 @@
     "test:emoji": "node --test test/emoji.integration.test.mjs",
     "demo:seed": "node scripts/seed-local-demo.mjs",
     "test:integration": "node --test --test-force-exit test/integration.test.mjs",
+    "test:public": "node scripts/verify-public.mjs",
     "check": "wrangler deploy --dry-run --outdir .wrangler/dry-run"
   },
   "devDependencies": {

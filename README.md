@@ -2,6 +2,8 @@
 
 A mobile-first cricket match centre for India AI Open Round 2, Full Stack Developer (Build). India and Australia play a continuous simulated five-over exhibition, with ball-by-ball scoring, fan predictions, live chat and a grounded AI analyst.
 
+Live preview: [krikbuzz-live.veduuuuuuuuuu18.workers.dev](https://krikbuzz-live.veduuuuuuuuuu18.workers.dev). The project has not been submitted to the competition.
+
 ## Local setup
 
 Requires Node.js 22 or newer and npm.
@@ -56,7 +58,7 @@ Use Authorization: Bearer TOKEN for authenticated actions. Innings and predictio
 
 Matches shows the live simulator fixture and its actual recent final scores. Upcoming has an empty state because the demo has no separate fixture schedule. Wicket alerts require notification permission, a signed-in account, a browser with Web Push, and the VAPID bindings in [.env.example](.env.example). The demo permits 24 active subscriptions and 1,500 push attempts per UTC day. Voice input lets fans edit the transcription before sending.
 
-Local contract evidence is documented in [PROGRESS.md](PROGRESS.md). Real Gemini and public deployment require separate verification.
+Local and public verification evidence is documented in [PROGRESS.md](PROGRESS.md). Public email delivery and the live WebSocket test passed; personal signup and notification opt-in should be checked in the browser before submission.
 
 ## Verification
 
@@ -67,6 +69,8 @@ npm run test:push
 npm run check
 # Run in a second terminal while npm run dev is running:
 npm run test:integration
+# Against a deployed workers.dev URL; 50 read-only WebSocket listeners:
+npm run test:public -- https://your-worker.your-account.workers.dev
 # Optional higher local-only WebSocket load (PowerShell):
 $env:TEST_WS_CLIENTS=200; node --test --test-force-exit --test-name-pattern='concurrent WebSockets' test/integration.test.mjs
 ```

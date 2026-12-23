@@ -2,9 +2,13 @@
 
 ## Current objective
 
-Review the local India AI Open Full Stack Developer (Build) entry, close release checks, and prepare a founder-reviewed Cloudflare deployment. The competition window began 21 Dec 2026; keep genuine commits across the build days.
+Verify the live India AI Open entry, maintain the private backup, and prepare for founder review before contest submission. The competition window began 21 Dec 2026; keep genuine commits across the build days.
 
 ## 23 Dec — local review
+
+- Deployed the approved build to `https://krikbuzz-live.veduuuuuuuuuu18.workers.dev` using Cloudflare Wrangler with four OAuth permissions (required User Read/Background Access, Account Read, Workers Scripts Write); Billing Write remained off. OAuth credentials are encrypted with a key in Windows Credential Manager. The eight app settings were uploaded as hidden Worker secrets in the same deployment; the ignored temporary upload file was removed. GitHub remains private and the contest form is untouched.
+- Public `/api/health` returned ok; the demo simulator advanced and persisted history. A bounded 50-listener public WebSocket check recorded 16 ms event-to-last-listener lag and 30 ms receipt spread; reconnect replay matched HTTP history. Public admin login/status/manual dot worked, unauthenticated simulate returned 401, and Ask the Match returned a stored-data answer. A live Brevo signup email was accepted by the Worker and its arrival was confirmed by the founder. The founder subsequently completed public signup and sign-in. Chrome visually showed the live match, scorecard, fictional fan chat, recent result with flags, and upcoming empty state. Public push opt-in remains to be checked on the founder's device.
+- Cloudflare documentation confirms SQLite Durable Objects on Workers Free, with a 1 GB per-object storage cap and a 100,000 Worker requests/day limit. No paid plan or billing change was made. A single room and the 50-client measurement do not prove massive simultaneous scale.
 
 - Fixed desktop deep links to Predict, Chat and Ask: navigation state and panel refresh now stay in sync. Added a regression check for desktop links and mobile panel switching.
 - `npm test` passed 20/20, the full contest integration passed 8/8 including administrator simulation, and isolated OTP, push and emoji integration checks each passed 1/1. Local 50-listener fan-out reached every listener 8/10 ms after two consecutive events. Worker dry run bundled successfully at 19.89 KiB gzip; production dependency audit found zero known vulnerabilities.
@@ -44,6 +48,5 @@ Review the local India AI Open Full Stack Developer (Build) entry, close release
 
 - Dec 22 local milestone: reviewed the supplied production checklist, added same-origin API access and static security headers, and recorded zero vulnerabilities from npm audit. Added Live/Recent/Upcoming match lists, SQLite-backed recent results, original cricket copy, and wicket Web Push. The full contest suite passed 8/8; 50 local listeners received events within 11 ms. The isolated Worker push test verified encrypted dispatch, subscription ownership and stale-subscription cleanup. Real provider delivery and microphone capture still need device verification.
 
-- Finish browser signup with the founder's code and password, then verify reset separately. Recheck Brevo sending from the deployed Worker because free Workers do not provide a fixed egress IP. The required three-field signup creates an unverified fan.
-- Private backup milestone; obtain explicit Cloudflare deployment approval after the participant reviews the demo.
-- Test public URL, offline/mobile behavior, free-tier health and live 50-client results. Strengthen bonus and walkthrough material on subsequent real workdays.
+- Public signup and email delivery were confirmed by the founder. Verify password reset separately and test public push opt-in and offline/mobile behavior on a device. The required three-field evaluator signup creates an unverified fan.
+- Keep the deployed link available through 31 Jan. The GitHub repository remains private until founder review; do not submit the contest form yet.
