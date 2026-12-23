@@ -11,7 +11,7 @@ test('signup OTP and password recovery work in an isolated SQLite Durable Object
   const mf=new Miniflare(convertV4MiniflareOptions({workers:[{
     name:'otp-test',
     modulesRoot:fileURLToPath(new URL('../backend/',import.meta.url)),
-    modules:['worker.js','engine.js','auth.js','email.js','ai.js','commentary-bank.js','storage.js','history.js','push.js'].map(file=>({
+    modules:['worker.js','engine.js','auth.js','email.js','ai.js','commentary-bank.js','storage.js','history.js','push.js','demo-crowd.js'].map(file=>({
       type:'ESModule',path:fileURLToPath(new URL('../backend/'+file,import.meta.url)),
     })),
     compatibilityDate:'2026-12-21',

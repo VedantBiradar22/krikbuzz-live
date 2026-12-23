@@ -105,9 +105,11 @@
           <form id="chat-form" class="chat-form">
             <label class="sr-only" for="chat-input">Your message</label>
             <input id="chat-input" type="text" maxlength="280" autocomplete="off" placeholder="Join the conversation…" required aria-describedby="chat-feedback">
+            <button id="emoji-toggle" type="button" class="emoji-toggle" aria-label="Choose a chat emoji" aria-expanded="false" aria-controls="emoji-picker" title="Choose an emoji">😊</button>
             <button type="submit" class="button button-primary">Send</button>
           </form>
-          <p id="chat-feedback" class="feedback" role="status"></p><p class="panel-note">Up to 5 messages per 10 seconds.</p>
+          <div id="emoji-picker" class="emoji-picker" role="group" aria-label="Chat emojis" hidden><button type="button" data-emoji="👏" aria-label="Clapping">👏</button><button type="button" data-emoji="🔥" aria-label="Fire">🔥</button><button type="button" data-emoji="🏏" aria-label="Cricket">🏏</button><button type="button" data-emoji="🎉" aria-label="Celebration">🎉</button><button type="button" data-emoji="😮" aria-label="Surprised">😮</button><button type="button" data-emoji="💚" aria-label="Green heart">💚</button></div>
+          <p id="chat-feedback" class="feedback" role="status"></p><p class="panel-note">Fictional demo fans react to the simulated match. Sign in to join. Up to 5 messages per 10 seconds.</p>
         </section>
         <section class="panel ai-panel" id="ask" aria-labelledby="ask-title">
           <div class="panel-header"><div><h2 id="ask-title">Ask the Match</h2></div><span id="ask-context" class="tag"></span></div>

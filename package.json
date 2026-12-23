@@ -7,9 +7,11 @@
   "scripts": {
     "dev": "wrangler dev --local",
     "deploy": "wrangler deploy",
-    "test": "node --test test/engine.test.js test/ai.test.js test/email.test.js test/storage.test.js test/frontend-replay.test.mjs test/history.test.js test/offline.test.mjs test/push.test.js",
+    "test": "node --test test/engine.test.js test/ai.test.js test/email.test.js test/storage.test.js test/frontend-replay.test.mjs test/history.test.js test/offline.test.mjs test/push.test.js test/demo-crowd.test.js",
     "test:otp": "node --test test/otp.integration.test.mjs",
     "test:push": "node --test test/push.integration.test.mjs",
+    "test:emoji": "node --test test/emoji.integration.test.mjs",
+    "demo:seed": "node scripts/seed-local-demo.mjs",
     "test:integration": "node --test --test-force-exit test/integration.test.mjs",
     "check": "wrangler deploy --dry-run --outdir .wrangler/dry-run"
   },

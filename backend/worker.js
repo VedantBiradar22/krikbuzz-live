@@ -6,6 +6,7 @@ import { emailConfigured, generateCode, codeDigest, sendCode } from './email.js'
 import { encodeState, decodeState, encodeBall, decodeBall } from './storage.js';
 import { completedMatch } from './history.js';
 import { pushEndpoint, validSubscription, vapidConfig, sendPush } from './push.js';
+import { demoReaction, isDemoFan } from './demo-crowd.js';
 
 const API_HEADERS = {'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Authorization, Content-Type',
   'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
@@ -146,9 +147,14 @@ export class MatchRoom extends DurableObject {
       state.inningsSummary={cycle:state.cycle,innings:state.innings,highlights:summaryFacts(summary),source:'data'};
     }
     const scoreboard=snapshot(state);
+    const reaction=demoReaction(ball,timestamp);
     let rankingsChanged=false;
     this.ctx.storage.transactionSync(()=>{
       this.sql.exec('INSERT INTO balls(seq,state,event) VALUES(?,?,?)',ball.seq,encodeState(state),encodeBall(ball));
+      if(reaction){
+        const row=this.one('INSERT INTO chat(user_id,name,text,created_at) VALUES(?,?,?,?) RETURNING id',reaction.userId,reaction.name,reaction.text,reaction.createdAt);
+        reaction.id=row.id;
+      }
       const matchResult=completedMatch(state);
       if(matchResult)this.sql.exec('INSERT INTO match_results(cycle,result) VALUES(?,?)',matchResult.cycle,JSON.stringify(matchResult));
       if(completed){
@@ -165,6 +171,7 @@ export class MatchRoom extends DurableObject {
     this.state=state;this.last={...ball,scoreboard};
     if(summary)this.latestSummary=state.inningsSummary;
     this.broadcast(this.last,true);
+    if(reaction)this.broadcast({type:'chat',message:reaction});
     if(ball.wicket&&this.vapid)this.ctx.waitUntil(this.notifyWicket(ball,scoreboard).catch(()=>{}));
     if(rankingsChanged) this.broadcast({type:'leaderboard',leaderboard:this.leaderboard()});
     if(summary){
@@ -423,7 +430,8 @@ export class MatchRoom extends DurableObject {
     return json({prediction:{cycle,innings:input.innings,over:input.over,bucket:input.bucket,status:'pending'}},201);
   }
   chatHistory(){
-    return this.rows('SELECT id,user_id AS userId,name,text,created_at AS createdAt FROM chat ORDER BY id DESC LIMIT 60').reverse();
+    return this.rows('SELECT id,user_id AS userId,name,text,created_at AS createdAt FROM chat ORDER BY id DESC LIMIT 60').reverse()
+      .map(message=>({...message,demo:isDemoFan(message.userId)}));
   }
   async postChat(request){
     const user=await this.currentUser(request),input=await body(request);

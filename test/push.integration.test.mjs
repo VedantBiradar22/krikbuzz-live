@@ -14,7 +14,7 @@ test('Worker sends wicket push to an opted-in fan and prunes a gone subscription
   const mf=new Miniflare(convertV4MiniflareOptions({workers:[{
     name:'wicket-push-test',compatibilityDate:'2026-12-21',
     modulesRoot:fileURLToPath(new URL('../backend/',import.meta.url)),
-    modules:['worker.js','engine.js','auth.js','email.js','ai.js','commentary-bank.js','storage.js','history.js','push.js'].map(file=>({
+    modules:['worker.js','engine.js','auth.js','email.js','ai.js','commentary-bank.js','storage.js','history.js','push.js','demo-crowd.js'].map(file=>({
       type:'ESModule',path:fileURLToPath(new URL('../backend/'+file,import.meta.url)),
     })),
     durableObjects:{MATCH:{className:'MatchRoom',useSQLite:true}},

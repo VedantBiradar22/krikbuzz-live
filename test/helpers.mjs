@@ -27,7 +27,9 @@ export async function request(path, { method = 'GET', body, token, expected = 20
 }
 
 export function account() {
-  return { email: `integration-${randomUUID()}@example.test`, name: 'Integration Tester', password: `A1!${randomUUID()}` };
+  const id = randomUUID();
+  const names = ['Aarav Mehta', 'Meera Shah', 'Kabir Patel', 'Tara Nair', 'Ishaan Rao', 'Nisha Verma', 'Dev Malhotra', 'Riya Bose'];
+  return { email: `integration-${id}@example.test`, name: `${names[Number.parseInt(id.slice(0, 2), 16) % names.length]} (Demo)`, password: `A1!${randomUUID()}` };
 }
 
 export async function poll(check, { timeout = 20000, interval = 250, message = 'Condition was not met' } = {}) {

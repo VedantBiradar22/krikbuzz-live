@@ -20,10 +20,16 @@ Open http://127.0.0.1:8787. The app is one responsive dashboard and a sign-in/si
 | 4. Predictions | Sign in, select 0–5, 6–10 or 11+ and lock in the next-over forecast. The server rejects late and duplicate attempts |
 | 5. AI analyst | Ask who the top scorer is, the current run rate or the target. Try an unrelated question and observe refusal |
 | 6. Leaderboard | Wait for the predicted over to finish; points update. Correct earns 10, adjacent earns 3, distant earns 0 |
-| 7. Live fan chat | Send a respectful message and observe it with another client. Abuse returns 422 and the sixth message within ten seconds is rate-limited |
+| 7. Live fan chat | Fictional demo fans react to actual simulated balls with visible Demo fan labels. A signed-in participant can send text and emojis; a real message appears without the demo label. Abuse returns 422 and the sixth message within ten seconds is rate-limited |
 | Sign-in dialog | Create a test account or log in. The fan role permits predictions and chat. Only configured admin credentials can use manual simulation |
 
 The offline view is the same dashboard using its cached last score. Voice input is optional in browsers supporting the speech recognition API. Sign in using the configured administrator account to reveal the Admin button and match control console. The administrator can inspect the current score, cycle, innings and sequence, query aggregate connection and fan counts and AI quota usage, then manually generate a selected delivery while the automatic simulator continues.
+
+### Walkthrough data
+
+The names Aarav K., Meera S., Kabir P., Tara N., Ishaan R., Nisha V., Dev M. and Riya B. are fictional. Their chat reactions depend on the ball outcome, and each message is saved and delivered over the same WebSocket route as human chat. The interface and API mark them as demo fans. They do not represent real traffic. A small emoji picker adds cricket reactions without an external package; ordinary Unicode emoji typed by a fan also work.
+
+To populate a **local** leaderboard before practice, start the local Worker on port 8787 and run `npm run demo:seed` once. It creates three clearly labelled fictional accounts, places real next-over predictions through the public API and lets the standard over settlement award points. It is hard-coded to localhost, never runs automatically, and has no access to a public deployment. Production rankings begin empty and reflect participant predictions.
 
 ## 3. Technologies and why they fit
 
@@ -125,7 +131,7 @@ Codex helped implement and review the application, a frontend specialist built t
 
 **What are current limitations?**
 
-Free hosting has quotas and actual provider availability must be verified. The runtime uses a labelled data fallback when Gemini is unavailable. The optional two-instance Redis and background push features are outside the current implementation. The mobile and offline UX and public 50-client performance need further release validation. Update this answer with evidence before the final interview.
+Free hosting has quotas and actual provider availability must be verified. The runtime uses a labelled data fallback when Gemini is unavailable. Two-instance Redis fan-out is outside the current implementation. Wicket push is implemented and passed a local encrypted-delivery test, but a real device notification and microphone capture still need verification. Public 50-client performance also needs release validation. Update this answer with evidence before the final interview.
 
 ## 7. Suggested 15–20 minute practice
 

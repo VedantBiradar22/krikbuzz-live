@@ -513,7 +513,9 @@ function renderLeaderboard() {
     const row = el("div", "rank-row" + (own ? " own" : ""));
     const name = el("div", "rank-name", item.name || "Fan");
     if (own) name.append(el("small", "", "YOU"));
-    row.append(el("span", "rank-num", "#" + (index + 1)), name, el("span", "rank-picks", item.predictions || 0), el("span", "rank-points", item.points || 0));
+    const rank = el("span", "rank-num", index + 1);
+    rank.setAttribute("aria-label", "Rank " + (index + 1));
+    row.append(rank, name, el("span", "rank-picks", item.predictions || 0), el("span", "rank-points", item.points || 0));
     return row;
   });
   if (!rows.length) rows.push(el("p", "empty", "No points yet. Predict the next over."));
@@ -541,8 +543,9 @@ function renderChat() {
   const follow = list.scrollHeight - list.scrollTop - list.clientHeight < 70;
   const rows = [...state.chat.values()].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)).map(message => {
     const own = message.userId === state.account?.user?.id;
-    const row = el("article", "chat-message" + (own ? " own" : ""));
+    const row = el("article", "chat-message" + (own ? " own" : "") + (message.demo ? " demo" : ""));
     const content = el("div"), heading = el("h3", "", own ? "You" : message.name || "Fan");
+    if (message.demo) heading.append(el("span", "demo-fan-label", "Demo fan"));
     const date = new Date(message.createdAt);
     if (Number.isFinite(date.valueOf())) {
       const time = el("time", "", date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
@@ -590,7 +593,7 @@ function renderAccount() {
   $("chat-input").required = !!state.account;
   $("prediction-options").querySelector("input").required = !!state.account;
   $("chat-input").placeholder = state.account ? "Join the conversation…" : "Sign in to chat…";
-  $("chat-form").querySelector("button").textContent = state.account ? "Send" : "Sign in";
+  $("chat-form").querySelector('button[type="submit"]').textContent = state.account ? "Send" : "Sign in";
   renderPrediction();
 }
 function resetOtp() {
@@ -829,7 +832,7 @@ $("prediction-form").addEventListener("submit", async event => {
 $("chat-form").addEventListener("submit", async event => {
   event.preventDefault();
   if (!state.account) { openAuth(); return; }
-  const input = $("chat-input"), button = event.currentTarget.querySelector("button");
+  const input = $("chat-input"), button = event.currentTarget.querySelector('button[type="submit"]');
   const text = input.value.trim();
   if (!text) return;
   button.disabled = true;
@@ -842,6 +845,28 @@ $("chat-form").addEventListener("submit", async event => {
     input.focus();
   } catch (error) { handleAuthFailure(error, "chat-feedback"); }
   finally { button.disabled = false; }
+});
+function closeEmojiPicker() {
+  $("emoji-picker").hidden = true;
+  $("emoji-toggle").setAttribute("aria-expanded", "false");
+}
+$("emoji-toggle").addEventListener("click", () => {
+  const picker = $("emoji-picker");
+  picker.hidden = !picker.hidden;
+  $("emoji-toggle").setAttribute("aria-expanded", String(!picker.hidden));
+});
+$("emoji-picker").addEventListener("click", event => {
+  const button = event.target.closest("button[data-emoji]");
+  if (!button) return;
+  const input = $("chat-input"), emoji = button.dataset.emoji;
+  const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
+  if (input.value.length - (end - start) + emoji.length > input.maxLength) return;
+  input.setRangeText(emoji, start, end, "end");
+  input.focus();
+  closeEmojiPicker();
+});
+$("emoji-picker").addEventListener("keydown", event => {
+  if (event.key === "Escape") { closeEmojiPicker(); $("emoji-toggle").focus(); }
 });
 function promptAsk(question) {
   if (!question.trim() || state.asking) return;
