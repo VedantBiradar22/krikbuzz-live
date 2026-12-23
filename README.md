@@ -58,7 +58,7 @@ Use Authorization: Bearer TOKEN for authenticated actions. Innings and predictio
 
 Matches shows the live simulator fixture and its actual recent final scores. Upcoming has an empty state because the demo has no separate fixture schedule. Wicket alerts require notification permission, a signed-in account, a browser with Web Push, and the VAPID bindings in [.env.example](.env.example). The demo permits 24 active subscriptions and 1,500 push attempts per UTC day. Voice input lets fans edit the transcription before sending.
 
-Local and public verification evidence is documented in [PROGRESS.md](PROGRESS.md). Public email delivery and the live WebSocket test passed; personal signup and notification opt-in should be checked in the browser before submission.
+Local and public verification evidence is documented in [PROGRESS.md](PROGRESS.md). Public email delivery, personal signup and sign-in, the live WebSocket test, and a real wicket notification passed. Offline use and password reset remain device checks before submission.
 
 ## Verification
 

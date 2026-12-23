@@ -21,10 +21,13 @@ try {
   const baseline = current.matches.find(match => match.id === 'demo').lastSeq;
   const first = await sockets[0].waitFor(ball => ball.seq > baseline, 20000);
   const samples = await Promise.all(sockets.map(socket => socket.waitFor(ball => ball.seq === first.message.seq)));
-  const maxLag = Math.max(...samples.map(sample => sample.receivedAt)) - first.message.timestamp;
+  // The server and test machine have separate clocks; a small negative delta is clock skew.
+  const timestampDelta = Math.max(...samples.map(sample => sample.receivedAt)) - first.message.timestamp;
   const spread = Math.max(...samples.map(sample => sample.receivedAt)) -
     Math.min(...samples.map(sample => sample.receivedAt));
-  assert.ok(maxLag >= 0 && maxLag <= 1000, `Fan-out lag ${maxLag}ms exceeded 1 second`);
+  assert.ok(timestampDelta >= -250 && timestampDelta <= 1000,
+    `Server timestamp to last receipt delta ${timestampDelta}ms exceeded tolerance`);
+  assert.ok(spread <= 1000, `Receipt spread ${spread}ms exceeded 1 second`);
   for (const sample of samples) assert.deepEqual(sample.message, first.message);
 
   const second = await sockets[0].waitFor(ball => ball.seq === first.message.seq + 1, 20000);
@@ -37,7 +40,8 @@ try {
   assert.deepEqual(history.balls.find(ball => ball.seq === second.message.seq), second.message);
 
   console.log(JSON.stringify({ status: 'ok', listeners: sockets.length,
-    firstSeq: first.message.seq, secondSeq: second.message.seq, maxLagMs: maxLag,
+    firstSeq: first.message.seq, secondSeq: second.message.seq,
+    serverTimestampDeltaMs: timestampDelta,
     receiptSpreadMs: spread, replay: 'ok' }));
 } finally {
   if (reconnect) await reconnect.close();
