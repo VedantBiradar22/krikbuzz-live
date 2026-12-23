@@ -1006,16 +1006,11 @@ function loadRecentMatches() {
 function setView(view) {
   const accepted = ["live","predictions","chat","ask","matches"];
   state.view = accepted.includes(view) ? view : "live";
-  if (window.innerWidth >= 960 && !["matches","live"].includes(state.view)) {
-    document.body.dataset.view = "live";
-    $("matches-view").hidden = true;
-    $(state.view)?.scrollIntoView({block:"start"});
-    return;
-  }
-  document.body.dataset.view = state.view;
+  const desktopSection = window.innerWidth >= 960 && !["matches","live"].includes(state.view);
+  document.body.dataset.view = desktopSection ? "live" : state.view;
   $("matches-view").hidden = state.view !== "matches";
   document.querySelectorAll("[data-view]").forEach(button => {
-    if (button.dataset.view === state.view) button.setAttribute("aria-current","page");
+    if (button.dataset.view === (desktopSection ? "live" : state.view)) button.setAttribute("aria-current","page");
     else button.removeAttribute("aria-current");
   });
   if (state.view === "matches") { renderMatchList(); loadRecentMatches(); }
@@ -1024,6 +1019,7 @@ function setView(view) {
     const list = $("chat-list");
     list.scrollTop = list.scrollHeight;
   });
+  if (desktopSection) $(state.view)?.scrollIntoView({block:"start"});
 }
 function goToView(view) {
   if (location.hash !== "#" + view) location.hash = view;

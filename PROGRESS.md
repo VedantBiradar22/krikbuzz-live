@@ -2,7 +2,15 @@
 
 ## Current objective
 
-Build an original India AI Open Full Stack Developer (Build) entry. The competition window began 21 Dec 2026. Aim for a completed core submission by 24–25 Dec and maintain genuine commits across the requested five days.
+Review the local India AI Open Full Stack Developer (Build) entry, close release checks, and prepare a founder-reviewed Cloudflare deployment. The competition window began 21 Dec 2026; keep genuine commits across the build days.
+
+## 23 Dec — local review
+
+- Fixed desktop deep links to Predict, Chat and Ask: navigation state and panel refresh now stay in sync. Added a regression check for desktop links and mobile panel switching.
+- `npm test` passed 20/20, the full contest integration passed 8/8 including administrator simulation, and isolated OTP, push and emoji integration checks each passed 1/1. Local 50-listener fan-out reached every listener 8/10 ms after two consecutive events. Worker dry run bundled successfully at 19.89 KiB gzip; production dependency audit found zero known vulnerabilities.
+- A real local Brevo signup-code request returned HTTP 503. A separate account authorization probe returned HTTP 403 `permission_denied`; this does not establish that IP authorization is the only cause. Real signup/reset email delivery remains unverified. The restricted test environment could not start isolated OTP checks; the normal local run passed.
+- Source review covered API contract, replay ordering, prediction locking/scoring and admin role enforcement. The 50-client result cannot establish performance for 100,000 or millions of viewers. Browser control was unavailable for a fresh visual pass; existing browser screenshots and the automated navigation check remain the UI evidence.
+- Updated walkthrough limitations to reflect real microphone and wicket notification checks. No deployment or repository visibility change.
 
 ## 21 Dec — first milestone
 
@@ -35,6 +43,6 @@ Build an original India AI Open Full Stack Developer (Build) entry. The competit
 
 - Dec 22 local milestone: reviewed the supplied production checklist, added same-origin API access and static security headers, and recorded zero vulnerabilities from npm audit. Added Live/Recent/Upcoming match lists, SQLite-backed recent results, original cricket copy, and wicket Web Push. The full contest suite passed 8/8; 50 local listeners received events within 11 ms. The isolated Worker push test verified encrypted dispatch, subscription ownership and stale-subscription cleanup. Real provider delivery and microphone capture still need device verification.
 
-- Finish external Brevo IP authorization and verify actual OTP delivery; browser signup and reset use a six-digit code, while required three-field signup creates an unverified fan. Confirm the public demo sender can be authorized under Brevo IP security without weakening existing protections.
+- Resolve Brevo HTTP 403/503 authorization and verify actual OTP delivery; browser signup and reset use a six-digit code, while required three-field signup creates an unverified fan.
 - Private backup milestone; obtain explicit Cloudflare deployment approval after the participant reviews the demo.
 - Test public URL, offline/mobile behavior, free-tier health and live 50-client results. Strengthen bonus and walkthrough material on subsequent real workdays.

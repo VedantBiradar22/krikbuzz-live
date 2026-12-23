@@ -135,3 +135,49 @@ test("first connection avoids false catch-up, rejects a sequence gap, and update
   f.evaluate('setTheme("light")');
   assert.equal(f.elements.get("theme-button")["aria-pressed"], "false");
 });
+
+test("direct section links keep desktop navigation and mobile panels in sync", () => {
+  const start = source.indexOf("function setView(view) {");
+  const end = source.indexOf("function goToView(view) {", start);
+  assert.ok(start > 0 && end > start, "Navigation section boundary changed");
+  const nodes = new Map();
+  const nav = ["matches", "live", "predictions", "chat", "ask"].map(view => ({
+    dataset: { view }, current: false,
+    setAttribute(name, value) { if (name === "aria-current") this.current = value === "page"; },
+    removeAttribute(name) { if (name === "aria-current") this.current = false; }
+  }));
+  let predictions = 0, chatScrolled = 0;
+  const node = id => {
+    if (!nodes.has(id)) nodes.set(id, {
+      hidden: false, scrollHeight: 100, scrollTop: 0,
+      scrollIntoView() { this.scrolled = true; }
+    });
+    return nodes.get(id);
+  };
+  const state = { view: "matches" };
+  const window = { innerWidth: 1200 };
+  const document = { body: { dataset: {} }, querySelectorAll: () => nav };
+  const context = vm.createContext({ state, window, document, $: node,
+    refreshPredictions() { predictions++; },
+    renderMatchList() {}, loadRecentMatches() {},
+    requestAnimationFrame(callback) { chatScrolled++; callback(); }
+  });
+  vm.runInContext(source.slice(start, end), context);
+  for (const view of ["predictions", "chat", "ask"]) {
+    vm.runInContext(`setView(${JSON.stringify(view)})`, context);
+    assert.equal(state.view, view);
+    assert.equal(document.body.dataset.view, "live");
+    assert.equal(node("matches-view").hidden, true);
+    assert.equal(nav.find(item => item.dataset.view === "live").current, true);
+    assert.equal(node(view).scrolled, true);
+  }
+  assert.equal(predictions, 1);
+  assert.equal(chatScrolled, 1);
+  window.innerWidth = 390;
+  vm.runInContext('setView("chat")', context);
+  assert.equal(document.body.dataset.view, "chat");
+  assert.equal(nav.find(item => item.dataset.view === "chat").current, true);
+  vm.runInContext('setView("matches")', context);
+  assert.equal(node("matches-view").hidden, false);
+  assert.equal(nav.find(item => item.dataset.view === "matches").current, true);
+});

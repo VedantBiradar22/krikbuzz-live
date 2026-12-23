@@ -22,6 +22,6 @@ Reviewed the supplied 65-page *Vibe Coding Production Notes* (recap and pre-laun
 
 For wicket alerts, provision a stable P-256 VAPID key pair as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` and supply a monitored `mailto:` contact as `VAPID_SUBJECT`. Keep the private key in Worker secrets. Confirm a signed-in fan can opt in and receive a wicket alert with the page closed, then turn alerts off and verify that further wickets stay silent. Check supported browsers separately.
 
-Remaining production gates include provider authorization, public HTTPS verification, real push delivery, live load, backup/restore and the participant's own walkthrough. The checklist is a release readiness aid; the sample Express/Postgres snippets are illustrative rather than project dependencies.
+The real local wicket notification and microphone capture were observed on 23 Dec. Remaining production gates include Brevo authorization (local signup code returned 503 and the account probe returned 403), public HTTPS verification, live load, backup/restore and the participant's own walkthrough. The checklist is a release readiness aid; the sample Express/Postgres snippets are illustrative rather than project dependencies.
 
 The pasted rules list 26 Dec at 11:59 PM. The newer portal screenshot lists 27 Dec at 11:59 PM IST. Target a completed solution by 24–25 Dec, genuine work across the required days, and submission by the earlier 26 Dec date.
