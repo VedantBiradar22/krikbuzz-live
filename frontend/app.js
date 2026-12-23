@@ -1064,12 +1064,31 @@ if (SpeechRecognition) {
   $("voice-button").hidden = false;
   $("voice-button").addEventListener("click", () => {
     const recognition = new SpeechRecognition();
+    let heardSpeech = false;
+    let failed = false;
+    let timeout;
     recognition.lang = "en-IN";
     recognition.interimResults = false;
-    recognition.onstart = () => { $("voice-button").disabled = true; feedback("voice-feedback", "Listening…"); };
-    recognition.onresult = event => { $("question").value = event.results[0][0].transcript; $("question").focus(); feedback("voice-feedback", "Check your question, then send it."); };
-    recognition.onerror = () => feedback("voice-feedback", "Voice input is unavailable. Type your question instead.", true);
-    recognition.onend = () => { $("voice-button").disabled = false; };
+    recognition.onstart = () => {
+      $("voice-button").disabled = true;
+      feedback("voice-feedback", "Listening…");
+      timeout = setTimeout(() => recognition.stop(), 15000);
+    };
+    recognition.onresult = event => {
+      heardSpeech = true;
+      $("question").value = event.results[0][0].transcript;
+      $("question").focus();
+      feedback("voice-feedback", "Check your question, then send it.");
+    };
+    recognition.onerror = () => {
+      failed = true;
+      feedback("voice-feedback", "Voice input is unavailable. Type your question instead.", true);
+    };
+    recognition.onend = () => {
+      clearTimeout(timeout);
+      $("voice-button").disabled = false;
+      if (!heardSpeech && !failed) feedback("voice-feedback", "No speech heard. Try again or type your question.");
+    };
     try { recognition.start(); } catch { feedback("voice-feedback", "Voice input could not start.", true); }
   });
 }
