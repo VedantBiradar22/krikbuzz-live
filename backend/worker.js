@@ -172,7 +172,7 @@ export class MatchRoom extends DurableObject {
     if(summary)this.latestSummary=state.inningsSummary;
     this.broadcast(this.last,true);
     if(reaction)this.broadcast({type:'chat',message:reaction});
-    if(ball.wicket&&this.vapid)this.ctx.waitUntil(this.notifyWicket(ball,scoreboard).catch(()=>{}));
+    if(ball.wicket&&this.vapid)this.ctx.waitUntil(this.notifyWicket(ball,scoreboard).catch(()=>console.warn('Wicket push dispatch failed')));
     if(rankingsChanged) this.broadcast({type:'leaderboard',leaderboard:this.leaderboard()});
     if(summary){
       const baseline=state.inningsSummary;
@@ -299,10 +299,16 @@ export class MatchRoom extends DurableObject {
     this.ctx.storage.kv.put('wicket-push-budget',{day,count:used+subscriptions.length});
     const payload={title:`Wicket: ${ball.batter}`,body:`${scoreboard.battingTeam} ${scoreboard.runs}/${scoreboard.wickets} (${scoreboard.overs} ov) · Demo match`,url:'/#live',tag:`wicket-${ball.seq}`};
     for(let i=0;i<subscriptions.length;i+=6){
-      await Promise.allSettled(subscriptions.slice(i,i+6).map(async subscription=>{
+      const results=await Promise.allSettled(subscriptions.slice(i,i+6).map(async subscription=>{
         const status=await sendPush(subscription,payload,this.vapid);
         if(status===404||status===410)this.sql.exec('DELETE FROM push_subscriptions WHERE endpoint=? AND p256dh=? AND auth=?',subscription.endpoint,subscription.p256dh,subscription.auth);
+        return status;
       }));
+      for(const result of results){
+        if(result.status==='rejected')console.warn('Wicket push request failed',result.reason?.name||'Error');
+        else if(result.value<200||result.value>=300)console.warn('Wicket push provider status',result.value);
+        else console.info('Wicket push accepted',ball.seq,result.value);
+      }
     }
   }
   async issue(user,status=200,expectedPassword=null){

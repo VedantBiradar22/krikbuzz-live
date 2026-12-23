@@ -79,7 +79,7 @@ export async function sendPush(subscription,payload,config,transport=fetch){
   const key=await crypto.subtle.importKey('jwk',config.jwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
   const signature=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,text(token)));
   const response=await transport(endpoint.href,{
-    method:'POST',redirect:'manual',signal:AbortSignal.timeout(4000),
+    method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),
     headers:{Authorization:`vapid t=${token}.${encode(signature)}, k=${config.publicKey}`,
       'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:'90',Urgency:'normal'},
     body:await encryptPush(subscription,payload),
