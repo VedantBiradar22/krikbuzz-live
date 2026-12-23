@@ -131,7 +131,7 @@ Codex helped implement and review the application, a frontend specialist built t
 
 **What are current limitations?**
 
-Free hosting has quotas and actual provider availability must be verified. The runtime uses a labelled data fallback when Gemini is unavailable. Two-instance Redis fan-out is outside the current implementation. The founder verified microphone capture and a real Windows wicket notification from the local app on 23 Dec. Public 50-client performance still needs release validation after deployment. The three-field signup API creates an unverified fan to meet the evaluator contract; the browser signup uses email verification. Actual Brevo delivery is still blocked by provider authorization, so email signup and reset need a real inbox check before release. Update this answer with evidence before the final interview.
+Free hosting has quotas and actual provider availability must be verified. The runtime uses a labelled data fallback when Gemini is unavailable. Two-instance Redis fan-out is outside the current implementation. The founder verified microphone capture, a real Windows wicket notification and receipt of a local Brevo signup email on 23 Dec. Public 50-client performance and email delivery from the deployed Worker still need release validation. The three-field signup API creates an unverified fan to meet the evaluator contract; the browser signup uses email verification. Finish the browser signup and test password reset before the final interview.
 
 ## 7. Suggested 15–20 minute practice
 
