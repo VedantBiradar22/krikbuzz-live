@@ -9,7 +9,7 @@ Verify the live India AI Open entry and public repository, then prepare for foun
 - Founder approved making the repository public. GitHub settings and its unauthenticated API confirmed `VedantBiradar22/krikbuzz-live` has `visibility: public`, `private: false`, and default branch `main`. The public live health endpoint returned `{ "status": "ok" }`.
 - Before the visibility change, all 11 commits were checked for private config and generated directories and common API key/private key patterns; none matched. `npm audit --omit=dev --audit-level=high` found zero vulnerabilities, and `npm test` passed 20/20.
 - The public 50-listener test passed again: ball 359 reached all listeners with a 2 ms receipt spread and a 16 ms server timestamp-to-last-receipt delta; reconnect replay and HTTP history agreed. A 5 ms negative delta on an earlier run exposed a test assertion that assumed synchronized clocks. The assertion now tolerates small clock skew while separately limiting fan-out spread to 1 second.
-- Founder enabled public wicket alerts; the button changed to Turn off alerts. Admin-triggered demo wicket seq 520 was stored, and the founder visually confirmed a real device notification. Public password reset and a real offline browser check remain open. The contest form has not been submitted.
+- Founder enabled public wicket alerts; the button changed to Turn off alerts. Admin-triggered demo wicket seq 520 was stored, and the founder visually confirmed a real device notification. Founder also reported that live password reset worked. A real offline browser check remains open. The contest form has not been submitted.
 
 ## 23 Dec — local review
 
@@ -55,5 +55,5 @@ Verify the live India AI Open entry and public repository, then prepare for foun
 
 - Dec 22 local milestone: reviewed the supplied production checklist, added same-origin API access and static security headers, and recorded zero vulnerabilities from npm audit. Added Live/Recent/Upcoming match lists, SQLite-backed recent results, original cricket copy, and wicket Web Push. The full contest suite passed 8/8; 50 local listeners received events within 11 ms. The isolated Worker push test verified encrypted dispatch, subscription ownership and stale-subscription cleanup. Real provider delivery and microphone capture still need device verification.
 
-- Public signup, email delivery and a real wicket notification were confirmed by the founder. Verify password reset and offline/mobile behavior separately. The required three-field evaluator signup creates an unverified fan.
+- Public signup, email delivery, password reset and a real wicket notification were confirmed by the founder. Verify offline/mobile behavior separately. The required three-field evaluator signup creates an unverified fan.
 - Keep the deployed link available through 31 Jan. The GitHub repository is public; obtain founder review before submitting the contest form, whose links lock on submission.
