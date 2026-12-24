@@ -60,7 +60,7 @@ Use Authorization: Bearer TOKEN for authenticated actions. Innings and predictio
 
 Matches shows the live simulator fixture and its actual recent final scores. Upcoming has an empty state because the demo has no separate fixture schedule. Wicket alerts require notification permission, a signed-in account, a browser with Web Push, and the VAPID bindings in [.env.example](.env.example). The demo permits 24 active subscriptions and 1,500 push attempts per UTC day. Voice input lets fans edit the transcription before sending.
 
-Local and public verification evidence is documented in [PROGRESS.md](PROGRESS.md). Public email delivery, personal signup and sign-in, password reset, the live WebSocket test, and a real wicket notification passed. A real Chrome offline reload displayed the cached scorecard and returned to the live connection when restored.
+Verification evidence: 20 unit/frontend tests passed, isolated OTP/push/emoji integrations passed, and 7 enabled local API/WebSocket integration checks passed (the optional local admin simulation case was skipped; the public admin console was verified separately). A public 50-listener WebSocket test recorded a 101 ms receipt spread, a conservative clock-adjusted 406 ms delivery upper bound, and correct reconnect replay. Public email delivery, signup and sign-in, password reset, a real wicket notification and an offline Chrome scorecard reload were also verified. These are bounded checks, not proof of 100,000-fan capacity.
 
 ## Verification
 
@@ -68,6 +68,7 @@ Local and public verification evidence is documented in [PROGRESS.md](PROGRESS.m
 npm test
 npm run test:otp
 npm run test:push
+npm run test:emoji
 npm run check
 # Run in a second terminal while npm run dev is running:
 npm run test:integration
@@ -81,4 +82,4 @@ Integration tests target localhost and create disposable accounts. For the optio
 
 The isolated OTP integration test starts its own SQLite-backed Worker and replaces Brevo with a simulated email endpoint. It verifies signup, wrong-code rejection, reset, code reuse, five-attempt locking and session revocation without sending email or altering the usual local database. Real provider delivery is verified separately.
 
-Review [ARCHITECTURE.md](ARCHITECTURE.md), [AI_USAGE.md](AI_USAGE.md), [DEPLOYMENT.md](DEPLOYMENT.md), the [18-minute contest script](CONTEST_WALKTHROUGH_SCRIPT.md) and the [beginner interview guide](INTERVIEW_FOUNDATIONS.md) before submitting. [WALKTHROUGH.md](WALKTHROUGH.md) contains a shorter feature-by-feature practice guide.
+Review [ARCHITECTURE.md](ARCHITECTURE.md) for the data model and trade-offs, and [AI_USAGE.md](AI_USAGE.md) for transparent AI assistance. Keep the live fan link available through 31 January.
