@@ -81,4 +81,4 @@ Integration tests target localhost and create disposable accounts. For the optio
 
 The isolated OTP integration test starts its own SQLite-backed Worker and replaces Brevo with a simulated email endpoint. It verifies signup, wrong-code rejection, reset, code reuse, five-attempt locking and session revocation without sending email or altering the usual local database. Real provider delivery is verified separately.
 
-Review [ARCHITECTURE.md](ARCHITECTURE.md), [AI_USAGE.md](AI_USAGE.md), [DEPLOYMENT.md](DEPLOYMENT.md) and the [walkthrough practice guide](WALKTHROUGH.md) before submitting.
+Review [ARCHITECTURE.md](ARCHITECTURE.md), [AI_USAGE.md](AI_USAGE.md), [DEPLOYMENT.md](DEPLOYMENT.md), the [18-minute contest script](CONTEST_WALKTHROUGH_SCRIPT.md) and the [beginner interview guide](INTERVIEW_FOUNDATIONS.md) before submitting. [WALKTHROUGH.md](WALKTHROUGH.md) contains a shorter feature-by-feature practice guide.

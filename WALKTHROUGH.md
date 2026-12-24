@@ -2,6 +2,8 @@
 
 You have about 15–20 minutes in a solo interview. Read the source and run each flow yourself before submission. Explain in your own words and disclose the exact AI assistance from [AI_USAGE.md](AI_USAGE.md).
 
+For a complete spoken rehearsal, use [CONTEST_WALKTHROUGH_SCRIPT.md](CONTEST_WALKTHROUGH_SCRIPT.md). For fundamentals and other company interviews, use [INTERVIEW_FOUNDATIONS.md](INTERVIEW_FOUNDATIONS.md).
+
 ## 1. The app in plain English
 
 Krikbuzz Live is a live cricket match centre that recreates the experience of following a match on a phone. A simulator sends a delivery approximately every 2.5 seconds in a repeating five-over India–Australia match. The app updates each connected fan, even if they temporarily lose the network. Fans can predict over scores, see their rankings, chat respectfully and ask AI about verified statistics.
@@ -131,7 +133,7 @@ Codex helped implement and review the application, a frontend specialist built t
 
 **What are current limitations?**
 
-Free hosting has quotas and actual provider availability must be verified. The runtime uses a labelled data fallback when Gemini is unavailable. Two-instance Redis fan-out is outside the current implementation. The founder verified microphone capture, a real Windows wicket notification and receipt of a local Brevo signup email on 23 Dec. Public 50-client performance and email delivery from the deployed Worker still need release validation. The three-field signup API creates an unverified fan to meet the evaluator contract; the browser signup uses email verification. Finish the browser signup and test password reset before the final interview.
+Free hosting has quotas, and two-instance Redis fan-out is outside the current implementation. The runtime uses a labelled data fallback when Gemini is unavailable; local moderation remains but cannot guarantee detection of every abusive phrase. The founder verified microphone capture, public email delivery and signup, password reset, a public wicket notification, an offline scorecard reload and administrator sign-in. A public 50-client WebSocket and reconnect check passed. Those tests do not establish 100,000-fan capacity or a measured speed advantage over other sites. The three-field signup API creates an unverified fan to meet the evaluator contract; the browser signup uses email verification. Production backup/restore and a real cricket data feed remain future work.
 
 ## 7. Suggested 15–20 minute practice
 

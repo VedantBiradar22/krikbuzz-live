@@ -11,6 +11,10 @@ Prepare the live India AI Open entry for founder walkthrough review before conte
 - Public health returned ok. A 50-listener live WebSocket/replay check passed at ball sequences 33431–33432: receipt spread 101 ms and conservative clock-adjusted server-to-last-listener bound 406 ms. The public test now measures server/client clock offset using response Date windows, since this computer's clock differs by about 0.8–1.1 seconds.
 - Remaining before the locked contest submission: founder walkthrough practice and review of the three-line description, one more day of genuine development commits, and a final public link/repo check. Production backup/restore remains an operational limitation to explain rather than a demonstrated contest feature.
 
+## 24 Dec — interview preparation
+
+- Added a timed contest walkthrough script and a beginner-to-company interview guide. Both explain the real implementation, observed test evidence, AI assistance, simulated/demo content, free-tier choices and unproven scaling honestly. Updated the older practice guide's stale release-status paragraph and linked the new documents from README. Founder rehearsal and personal source-code review are the next steps.
+
 ## 24 Dec — founder admin credentials
 
 - Founder rotated the production administrator password and email in Cloudflare. Both settings show as encrypted secrets. The founder signed in on the public `/#admin` link with the new credentials, and Chrome showed the administrator-only Match control dialog with service metrics and recent deliveries. No credentials were handled or stored in the repository.
