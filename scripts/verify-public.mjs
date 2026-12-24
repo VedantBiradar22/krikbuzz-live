@@ -5,6 +5,22 @@ assert.equal(target.protocol, 'https:', 'Use an HTTPS live Worker URL');
 assert.match(target.hostname, /^[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/, 'Use a workers.dev host');
 process.env.TEST_BASE_URL = target.origin;
 
+// HTTP Date has one-second precision. Intersect several request/response windows
+// to bound the server/client clock offset without treating clock skew as latency.
+let clockOffsetLower = -Infinity;
+let clockOffsetUpper = Infinity;
+for (let sample = 0; sample < 8; sample++) {
+  const sentAt = Date.now();
+  const response = await fetch(new URL('/api/health', target), { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  const receivedAt = Date.now();
+  assert.equal(response.status, 200, 'Clock probe health request failed');
+  const serverDate = Date.parse(response.headers.get('date'));
+  assert.ok(Number.isFinite(serverDate), 'Clock probe needs a Date response header');
+  clockOffsetLower = Math.max(clockOffsetLower, serverDate - receivedAt);
+  clockOffsetUpper = Math.min(clockOffsetUpper, serverDate + 999 - sentAt);
+}
+assert.ok(clockOffsetLower <= clockOffsetUpper, 'Clock samples were inconsistent');
+
 const { request, connectSocket } = await import('../test/helpers.mjs');
 const { data: health } = await request('/api/health');
 assert.equal(health.status, 'ok');
@@ -25,8 +41,13 @@ try {
   const timestampDelta = Math.max(...samples.map(sample => sample.receivedAt)) - first.message.timestamp;
   const spread = Math.max(...samples.map(sample => sample.receivedAt)) -
     Math.min(...samples.map(sample => sample.receivedAt));
-  assert.ok(timestampDelta >= -250 && timestampDelta <= 1000,
-    `Server timestamp to last receipt delta ${timestampDelta}ms exceeded tolerance`);
+  const lagUpperBound = timestampDelta + clockOffsetUpper;
+  console.log(JSON.stringify({ status: 'measured', listeners: sockets.length,
+    firstSeq: first.message.seq, serverTimestampDeltaMs: timestampDelta,
+    clockOffsetBoundsMs: [clockOffsetLower, clockOffsetUpper],
+    lagUpperBoundMs: lagUpperBound, receiptSpreadMs: spread }));
+  assert.ok(lagUpperBound <= 1000,
+    `Clock-adjusted last receipt upper bound ${lagUpperBound}ms exceeded 1 second`);
   assert.ok(spread <= 1000, `Receipt spread ${spread}ms exceeded 1 second`);
   for (const sample of samples) assert.deepEqual(sample.message, first.message);
 
@@ -44,7 +65,7 @@ try {
     serverTimestampDeltaMs: timestampDelta,
     receiptSpreadMs: spread, replay: 'ok' }));
 } finally {
-  if (reconnect) await reconnect.close();
+  if (reconnect) await reconnect.close().catch(() => {});
   for (let start = 0; start < sockets.length; start += 25)
-    await Promise.all(sockets.slice(start, start + 25).map(socket => socket.close()));
+    await Promise.allSettled(sockets.slice(start, start + 25).map(socket => socket.close()));
 }

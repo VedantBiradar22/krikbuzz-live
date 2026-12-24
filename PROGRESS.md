@@ -4,6 +4,13 @@
 
 Prepare the live India AI Open entry for founder walkthrough review before contest submission. The competition window began 21 Dec 2026; keep genuine commits across the build days.
 
+## 24 Dec — submission readiness check
+
+- The signed-in contest portal currently displays Sun 27 Dec, 11:59 PM IST as the deadline and says links lock after submission. Its checklist asks for public links, documentation, no secrets, and genuine commits across five days. The repo was created on 21 Dec and is public; current genuine commits cover 21–24 Dec, so continue real work on a fifth day before submitting. Aim to finish by 26 Dec because the earlier supplied rules gave that date.
+- Current release checks: 20/20 unit and frontend tests, isolated OTP/push/emoji integration 1/1 each outside the restricted test environment, production dependency audit with zero known vulnerabilities, and Worker dry run passed. Full local API/WebSocket suite passed 7/7 enabled checks; the optional administrator simulation was skipped because local test credentials were not supplied. The founder already verified the live administrator console.
+- Public health returned ok. A 50-listener live WebSocket/replay check passed at ball sequences 33431–33432: receipt spread 101 ms and conservative clock-adjusted server-to-last-listener bound 406 ms. The public test now measures server/client clock offset using response Date windows, since this computer's clock differs by about 0.8–1.1 seconds.
+- Remaining before the locked contest submission: founder walkthrough practice and review of the three-line description, one more day of genuine development commits, and a final public link/repo check. Production backup/restore remains an operational limitation to explain rather than a demonstrated contest feature.
+
 ## 24 Dec — founder admin credentials
 
 - Founder rotated the production administrator password and email in Cloudflare. Both settings show as encrypted secrets. The founder signed in on the public `/#admin` link with the new credentials, and Chrome showed the administrator-only Match control dialog with service metrics and recent deliveries. No credentials were handled or stored in the repository.
