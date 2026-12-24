@@ -4,6 +4,8 @@ A mobile-first cricket match centre for India AI Open Round 2, Full Stack Develo
 
 Live preview: [krikbuzz-live.veduuuuuuuuuu18.workers.dev](https://krikbuzz-live.veduuuuuuuuuu18.workers.dev). The project has not been submitted to the competition.
 
+Fan link: https://krikbuzz-live.veduuuuuuuuuu18.workers.dev/#live. Administrator link: https://krikbuzz-live.veduuuuuuuuuu18.workers.dev/#admin. The latter prompts for sign-in and opens the match controls only for the server-authorized administrator. Submit the fan link as the live solution URL and this public GitHub repository as the source URL; do not submit the admin link.
+
 ## Local setup
 
 Requires Node.js 22 or newer and npm.
@@ -17,7 +19,7 @@ Open http://127.0.0.1:8787. The first match request starts the autonomous simula
 
 The `frontend/` folder contains the browser interface and offline assets. The `backend/` folder contains the Cloudflare Worker, match engine, auth, AI and email integration. `wrangler.jsonc` deploys both together and connects the persistent SQLite Durable Object database.
 
-Test fan login: configure `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` in `.dev.vars` to use email OTP registration and password recovery. The original signup API accepts the required three-field request and creates an unverified fan for competition contract tests; the web registration flow requires the email code. To test the admin role, configure ADMIN_EMAIL and ADMIN_PASSWORD in the private file with a password of at least 12 characters. Use the same login route, then select **Admin** to open the role-gated match control console. Personal or production credentials must never be committed.
+Test fan login: configure `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` in `.dev.vars` to use email OTP registration and password recovery. The original signup API accepts the required three-field request and creates an unverified fan for competition contract tests; the web registration flow requires the email code. To test the admin role, configure ADMIN_EMAIL and ADMIN_PASSWORD in the private file with a password of at least 12 characters. Use the same login route, then select **Admin** or visit `/#admin` to open the role-gated match control console. Personal or production credentials must never be committed.
 
 ## Required contract
 
@@ -58,7 +60,7 @@ Use Authorization: Bearer TOKEN for authenticated actions. Innings and predictio
 
 Matches shows the live simulator fixture and its actual recent final scores. Upcoming has an empty state because the demo has no separate fixture schedule. Wicket alerts require notification permission, a signed-in account, a browser with Web Push, and the VAPID bindings in [.env.example](.env.example). The demo permits 24 active subscriptions and 1,500 push attempts per UTC day. Voice input lets fans edit the transcription before sending.
 
-Local and public verification evidence is documented in [PROGRESS.md](PROGRESS.md). Public email delivery, personal signup and sign-in, password reset, the live WebSocket test, and a real wicket notification passed. Offline use remains a device check before submission.
+Local and public verification evidence is documented in [PROGRESS.md](PROGRESS.md). Public email delivery, personal signup and sign-in, password reset, the live WebSocket test, and a real wicket notification passed. A real Chrome offline reload displayed the cached scorecard and returned to the live connection when restored.
 
 ## Verification
 

@@ -146,7 +146,7 @@ test("direct section links keep desktop navigation and mobile panels in sync", (
     setAttribute(name, value) { if (name === "aria-current") this.current = value === "page"; },
     removeAttribute(name) { if (name === "aria-current") this.current = false; }
   }));
-  let predictions = 0, chatScrolled = 0;
+  let predictions = 0, chatScrolled = 0, authOpened = 0, adminOpened = 0;
   const node = id => {
     if (!nodes.has(id)) nodes.set(id, {
       hidden: false, scrollHeight: 100, scrollTop: 0,
@@ -157,7 +157,9 @@ test("direct section links keep desktop navigation and mobile panels in sync", (
   const state = { view: "matches" };
   const window = { innerWidth: 1200 };
   const document = { body: { dataset: {} }, querySelectorAll: () => nav };
-  const context = vm.createContext({ state, window, document, $: node,
+  const location = {hash: "#live"};
+  const context = vm.createContext({ state, window, document, location, $: node,
+    openAuth() { authOpened++; }, openAdminConsole() { adminOpened++; },
     refreshPredictions() { predictions++; },
     renderMatchList() {}, loadRecentMatches() {},
     requestAnimationFrame(callback) { chatScrolled++; callback(); }
@@ -180,4 +182,16 @@ test("direct section links keep desktop navigation and mobile panels in sync", (
   vm.runInContext('setView("matches")', context);
   assert.equal(node("matches-view").hidden, false);
   assert.equal(nav.find(item => item.dataset.view === "matches").current, true);
+  location.hash = "#admin";
+  vm.runInContext('setView("admin")', context);
+  assert.equal(authOpened, 1);
+  assert.equal(adminOpened, 0);
+  state.account = {user: {role: "fan"}};
+  vm.runInContext('setView("admin")', context);
+  assert.equal(node("admin-access-notice").hidden, false);
+  assert.equal(adminOpened, 0);
+  state.account = {user: {role: "admin"}};
+  vm.runInContext('setView("admin")', context);
+  assert.equal(node("admin-access-notice").hidden, true);
+  assert.equal(adminOpened, 1);
 });

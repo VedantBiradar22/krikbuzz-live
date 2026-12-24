@@ -585,6 +585,7 @@ async function refreshPredictions() {
 function renderAccount() {
   renderWicketAlerts();
   $("admin-button").hidden = state.account?.user?.role !== "admin";
+  $("admin-access-notice").hidden = location.hash !== "#admin" || !state.account || state.account.user?.role === "admin";
   if ($("admin-button").hidden && $("admin-dialog").open) $("admin-dialog").close();
   $("account-button").textContent = state.account ? "Log out" : "Log in";
   renderLeaderboard();
@@ -708,7 +709,7 @@ async function refreshAdminHealth() {
   }
 }
 $("admin-health-refresh").addEventListener("click",refreshAdminHealth);
-$("admin-button").addEventListener("click", async () => {
+async function openAdminConsole() {
   try {
     const token = state.account?.token;
     const data = await request("/api/auth/me", {auth:true});
@@ -716,9 +717,13 @@ $("admin-button").addEventListener("click", async () => {
     renderAdminStatus();
     renderAdminEvents();
     feedback("admin-feedback", "");
-    $("admin-dialog").showModal();
+    if (!$("admin-dialog").open) $("admin-dialog").showModal();
     refreshAdminHealth();
   } catch (error) { handleAuthFailure(error, "auth-feedback"); }
+}
+$("admin-button").addEventListener("click", () => {
+  if (location.hash === "#admin") openAdminConsole();
+  else location.hash = "admin";
 });
 $("admin-close").addEventListener("click", () => $("admin-dialog").close());
 $("admin-form").addEventListener("submit", async event => {
@@ -804,6 +809,7 @@ $("auth-form").addEventListener("submit", async event => {
       renderAccount();
       refreshPredictions();
       $("auth-dialog").close();
+      if (location.hash === "#admin" && data.user?.role === "admin") openAdminConsole();
     }
   } catch (error) {
     feedback("auth-feedback",readableError(error),true);
@@ -1006,6 +1012,12 @@ function loadRecentMatches() {
 function setView(view) {
   const accepted = ["live","predictions","chat","ask","matches"];
   state.view = accepted.includes(view) ? view : "live";
+  const adminLink = view === "admin";
+  $("admin-access-notice").hidden = !adminLink || !state.account || state.account.user?.role === "admin";
+  if (adminLink) {
+    if (!state.account) openAuth();
+    else if (state.account.user?.role === "admin") openAdminConsole();
+  }
   const desktopSection = window.innerWidth >= 960 && !["matches","live"].includes(state.view);
   document.body.dataset.view = desktopSection ? "live" : state.view;
   $("matches-view").hidden = state.view !== "matches";

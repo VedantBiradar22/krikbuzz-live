@@ -4,6 +4,12 @@
 
 Verify the live India AI Open entry and public repository, then prepare for founder review before contest submission. The competition window began 21 Dec 2026; keep genuine commits across the build days.
 
+## 23 Dec — offline and presentation links
+
+- Real Chrome offline mode followed by a reload served the public app from its service worker cache. The interface showed "Offline · cached score" and the scorecard table remained available. Restoring network mode and reloading returned "Live connection". This is a desktop Chrome check; a separate phone check has not been observed.
+- Added a direct `/#admin` link. Guests see sign-in, fans see an administrator-only notice, and administrators open the existing server-checked match console. The public `/#live` link is the intended live URL for the contest; the admin URL is for walkthrough demonstrations. No administrator credentials are published.
+- Navigation regression, 20/20 unit and frontend tests, and the Worker dry run passed. An isolated local integration run passed 7/7 enabled tests, including 50 listeners with 16/19 ms receipt spread, replay, auth, predictions, chat and Ask; optional admin simulation was skipped in this rerun and had passed in a prior full run. Deployment, push and founder walkthrough review remain next.
+
 ## 23 Dec — public repository and device checks
 
 - Founder approved making the repository public. GitHub settings and its unauthenticated API confirmed `VedantBiradar22/krikbuzz-live` has `visibility: public`, `private: false`, and default branch `main`. The public live health endpoint returned `{ "status": "ok" }`.

@@ -10,7 +10,7 @@ No external cricket API is necessary because the brief explicitly requires a sim
 
 ## 2. What you can show on screen
 
-Open http://127.0.0.1:8787. The app is one responsive dashboard and a sign-in/sign-up dialog. It has seven main feature areas.
+Open the [fan view](https://krikbuzz-live.veduuuuuuuuuu18.workers.dev/#live). The [administrator view](https://krikbuzz-live.veduuuuuuuuuu18.workers.dev/#admin) opens the same site with a sign-in gate and server-checked controls. The contest submission should use the fan link so evaluators can immediately see the live match. The app is one responsive dashboard and a sign-in/sign-up dialog. It has seven main feature areas.
 
 | Area | What to demonstrate |
 | --- | --- |
@@ -45,7 +45,7 @@ To populate a **local** leaderboard before practice, start the local Worker on p
 | Security | Web Crypto | PBKDF2-SHA256 password digests, secure random opaque session tokens and SHA-256 token digests |
 | Offline | Service worker and localStorage | Store the UI shell and most recent score locally |
 | Test tools | Node.js built-in test runner | Unit and contract tests plus a 50-WebSocket fan-out check |
-| Development and deployment | Wrangler CLI and Git/GitHub | Run a local Cloudflare environment, validate the bundle and track genuine changes. Public deployment is planned on Workers Free |
+| Development and deployment | Wrangler CLI and Git/GitHub | Run a local Cloudflare environment, validate the bundle and track genuine changes. The public app runs on Workers Free |
 
 No frontend framework is necessary for this single-page application. Fewer dependencies simplify the code, deployment, and walkthrough.
 

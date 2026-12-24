@@ -476,3 +476,4 @@ input,select { border-color:var(--outline); }
 @media(prefers-reduced-motion:reduce) {
   .score-updated { animation:none !important; opacity:1; transform:none; }
 }
+.admin-access-notice { max-width: 1160px; margin: 12px auto 0; padding: 12px 16px; border: 1px solid #d4a44b; border-radius: 10px; background: #fff8e8; color: #352816; font-weight: 600; }
