@@ -2,7 +2,12 @@
 
 ## Current objective
 
-Verify the live India AI Open entry and public repository, then prepare for founder review before contest submission. The competition window began 21 Dec 2026; keep genuine commits across the build days.
+Prepare the live India AI Open entry for founder walkthrough review before contest submission. The competition window began 21 Dec 2026; keep genuine commits across the build days.
+
+## 24 Dec — founder admin credentials
+
+- Founder rotated the production administrator password and email in Cloudflare. Both settings show as encrypted secrets. The founder signed in on the public `/#admin` link with the new credentials, and Chrome showed the administrator-only Match control dialog with service metrics and recent deliveries. No credentials were handled or stored in the repository.
+- A terminal health request could not resolve the public hostname in the restricted command environment. Browser access to the live site and authenticated admin console succeeded. No new code deployment was needed for the credential rotation.
 
 ## 23 Dec — offline and presentation links
 
