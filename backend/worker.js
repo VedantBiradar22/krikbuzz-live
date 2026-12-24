@@ -264,6 +264,8 @@ export class MatchRoom extends DurableObject {
     const hash=await digest(match[1]);
     const user=this.one('SELECT u.id,u.email,u.name,u.role,u.email_verified FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.hash=? AND s.expires>?',hash,Date.now());
     if(!user)throw new HttpError(401,'Session expired. Sign in again.');
+    // A replaced administrator secret must immediately invalidate the previous identity.
+    if(user.role==='admin'&&user.email!==this.env.ADMIN_EMAIL?.toLowerCase())throw new HttpError(401,'Session expired. Sign in again.');
     return user;
   }
   async managePush(request,subscribe){
