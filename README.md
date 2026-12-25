@@ -49,7 +49,7 @@ Use Authorization: Bearer TOKEN for authenticated actions. Innings and predictio
 | --- | --- |
 | M1 Auth and roles | PBKDF2 password digests, hashed random session tokens, server-side fan/admin role checks, Brevo email OTP and password reset |
 | M2 Feed | SQLite immutable ordered delivery history, legal-ball scoring, run rate and batting scorecard |
-| M3 Realtime | Durable Object WebSockets, ordered exclusive replay and live fan-out |
+| M3 Realtime | Durable Object WebSockets, ordered exclusive replay and live fan-out; the browser retries a failed score refresh and refreshes the snapshot when the network returns |
 | M4 Predictions | One per fan/cycle/innings/over; locked on first delivery, 10/3/0 points and rankings |
 | M5 Chat | Persistent chat, realtime messages, rolling 5 messages/10 seconds, local and Gemini moderation |
 | M6 AI | Cached outcome commentary, intent-grounded questions and source-labelled fallback |
@@ -60,7 +60,7 @@ Use Authorization: Bearer TOKEN for authenticated actions. Innings and predictio
 
 Matches shows the live simulator fixture and its actual recent final scores. Upcoming has an empty state because the demo has no separate fixture schedule. Wicket alerts require notification permission, a signed-in account, a browser with Web Push, and the VAPID bindings in [.env.example](.env.example). The demo permits 24 active subscriptions and 1,500 push attempts per UTC day. Voice input lets fans edit the transcription before sending.
 
-Verification evidence: 20 unit/frontend tests passed, isolated OTP/push/emoji integrations passed, and 7 enabled local API/WebSocket integration checks passed (the optional local admin simulation case was skipped; the public admin console was verified separately). A public 50-listener WebSocket test recorded a 101 ms receipt spread, a conservative clock-adjusted 406 ms delivery upper bound, and correct reconnect replay. Public email delivery, signup and sign-in, password reset, a real wicket notification and an offline Chrome scorecard reload were also verified. These are bounded checks, not proof of 100,000-fan capacity.
+Verification evidence: 21 unit/frontend tests passed, including a transient network failure recovery test. Isolated OTP/push/emoji integrations passed, and 7 enabled local API/WebSocket integration checks passed (the optional local admin simulation case was skipped; the public admin console was verified separately). A public 50-listener WebSocket test recorded a 101 ms receipt spread, a conservative clock-adjusted 406 ms delivery upper bound, and correct reconnect replay. Public email delivery, signup and sign-in, password reset, a real wicket notification and an offline Chrome scorecard reload were also verified. A 390-pixel browser viewport showed the live score; this was not a physical phone or throttled 3G test. These are bounded checks, not proof of 100,000-fan capacity.
 
 ## Verification
 

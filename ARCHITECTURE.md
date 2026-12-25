@@ -33,7 +33,7 @@ The simulator commits the delivery and awards due predictions within one transac
 
 ## Reconnecting fans
 
-The browser stores the last applied sequence. On connection the socket is marked replaying. The server queries events strictly after its cursor, sends them in order and repeatedly checks a fresh high-water mark. When caught up, the server switches the socket into live mode without an await between the check and switch, avoiding gaps. The client deduplicates and reconnects if a gap appears. HTTP history has the same exclusive cursor and streams bounded batches for long histories. The first visit loads recent balls; returning fans retain their cursor.
+The browser stores the last applied sequence. On connection the socket is marked replaying. The server queries events strictly after its cursor, sends them in order and repeatedly checks a fresh high-water mark. When caught up, the server switches the socket into live mode without an await between the check and switch, avoiding gaps. The client deduplicates and reconnects if a gap appears. HTTP history has the same exclusive cursor and streams bounded batches for long histories. The first visit loads recent balls; returning fans retain their cursor. A returning fan also refreshes the current score snapshot, retries a transient failed refresh and refreshes it when the network returns, so the visible score need not wait for a long replay.
 
 ## Scoring and predictions
 

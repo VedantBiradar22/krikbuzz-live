@@ -119,6 +119,40 @@ test("ordered replay batches rendering and cache writes, reports missed deliveri
   assert.match(f.document.title, /OFFLINE/);
 });
 
+test("a returning fan refreshes a cached score after a transient match request failure", async () => {
+  const start = source.indexOf("async function loadMatch() {");
+  const end = source.indexOf("function getPredictionKey(", start);
+  assert.ok(start > 0 && end > start, "Match loading section boundary changed");
+  const timers = [], calls = { requests: 0, connections: 0, renders: 0 };
+  const state = { match: {id: "demo", lastSeq: 10}, lastSeq: 10, loading: false, retry: null, matchRetry: null };
+  const context = vm.createContext({
+    state, navigator: {onLine: true},
+    async request() {
+      calls.requests++;
+      if (calls.requests === 1) throw new Error("Temporary network failure");
+      return {matches: [{id: "demo", lastSeq: 12}]};
+    },
+    markOffline() {}, displayConnection() {},
+    applyMatch(match) { state.match = match; },
+    connect() { calls.connections++; },
+    storeSummary() {}, renderScoreFrame() { calls.renders++; },
+    setTimeout(callback, delay) { timers.push({callback, delay}); return timers.length; },
+    clearTimeout() {}
+  });
+  vm.runInContext(source.slice(start, end), context);
+  await vm.runInContext("loadMatch()", context);
+  assert.equal(calls.connections, 1, "The saved cursor can reconnect while HTTP recovers");
+  assert.equal(timers[0].delay, 3000);
+  assert.equal(state.matchRetry, 1);
+
+  timers[0].callback();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.requests, 2);
+  assert.equal(state.match.lastSeq, 12, "The current score replaces the cached snapshot");
+  assert.equal(calls.renders, 1);
+  assert.equal(state.matchRetry, null);
+});
+
 test("first connection avoids false catch-up, rejects a sequence gap, and updates theme UI", () => {
   const f = fixture();
   f.connect(false); f.send(101, 1); f.ready();

@@ -7,7 +7,7 @@ const SESSION_KEY = "krikbuzz-session-v1";
 const state = {
   match: null, balls: new Map(), lastSeq: 0, chat: new Map(),
   leaderboard: [], summaries: new Map(), filter: "all",
-  socket: null, retry: null, attempt: 0, loading: false,
+  socket: null, retry: null, matchRetry: null, attempt: 0, loading: false,
   account: readStored(sessionStorage, SESSION_KEY), authMode: "login",
   predictionKey: "", predictions: new Set(), submittingPrediction: false,
   connection: "connecting", frame: null, pendingPulse: false, hasConnected: false, replayStats: null, catchup: null, catchupTimer: null, asking: false, matchFilter: "live", view: "live", predictionHistory: [], otp: null, otpBusy: false, authBusy: false
@@ -461,11 +461,19 @@ async function loadMatch() {
     }
     storeSummary(match.inningsSummary);
     renderScoreFrame();
+    clearTimeout(state.matchRetry);
+    state.matchRetry = null;
     connect();
   } catch {
     markOffline();
     if (navigator.onLine && !state.match) displayConnection("error", "Server unavailable · retrying");
-    if (state.match) connect();
+    if (state.match) {
+      connect();
+      if (navigator.onLine && !state.matchRetry) state.matchRetry = setTimeout(() => {
+        state.matchRetry = null;
+        loadMatch();
+      }, 3000);
+    }
     else {
       clearTimeout(state.retry);
       state.retry = setTimeout(() => { state.retry = null; loadMatch(); }, 3000);
@@ -1158,10 +1166,15 @@ $("wicket-alerts-button").addEventListener("click", async () => {
 window.addEventListener("online", () => {
   clearTimeout(state.retry);
   state.retry = null;
-  if (state.match) connect();
-  else loadMatch();
+  clearTimeout(state.matchRetry);
+  state.matchRetry = null;
+  loadMatch();
 });
-window.addEventListener("offline", () => { flushScoreFrame(); markOffline(); state.socket?.close(); });
+window.addEventListener("offline", () => {
+  clearTimeout(state.matchRetry);
+  state.matchRetry = null;
+  flushScoreFrame(); markOffline(); state.socket?.close();
+});
 window.addEventListener("pagehide", flushScoreFrame);
 const cached = readStored(localStorage, CACHE_KEY);
 if (cached?.match) {
