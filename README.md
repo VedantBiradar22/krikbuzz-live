@@ -6,6 +6,10 @@ Live preview: [krikbuzz-live.veduuuuuuuuuu18.workers.dev](https://krikbuzz-live.
 
 Fan link: https://krikbuzz-live.veduuuuuuuuuu18.workers.dev/#live. Administrator link: https://krikbuzz-live.veduuuuuuuuuu18.workers.dev/#admin. The latter prompts for sign-in and opens the match controls only for the server-authorized administrator. Submit the fan link as the live solution URL and this public GitHub repository as the source URL; do not submit the admin link.
 
+## Live evaluator access
+
+Open the fan link in a private browser window. The live score, ball feed, scorecard and recent matches are available without signing in. To test predictions, chat and alerts in the browser, select **Log in → Sign up**, use an email address you control, and enter the emailed verification code. No shared password or test account is required. For automated checks, the required three-field `POST /api/auth/signup` contract returns a fan bearer token without the browser's email-code step. The owner-only admin console can be demonstrated during the walkthrough; administrator credentials are not published.
+
 ## Local setup
 
 Requires Node.js 22 or newer and npm.
